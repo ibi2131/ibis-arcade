@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Ibi's Arcade</title>
+<meta name="claude:search" content="A private games hub for cousins with a clean dark, bouncy start screen, a username and password login, and a grid of games such as chess, ludo, UNO and air hockey.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Figtree:wght@400;500;600&display=swap">
+<style>
+/* layout: full-screen liquid start > login sheet > games grid */
+:root{--bg:#121317;--ink:#f2f3f5;--mute:#9a9da8;--card:#1c1e24;--line:rgba(255,255,255,.09);--bad:#ff8096;color-scheme:dark;--a:#5b4bff;--b:#ff6f91;--c:#24cfae;--d:#ffb938;
+--disp:'Fredoka',ui-rounded,system-ui,sans-serif;--body:'Figtree',system-ui,sans-serif;--spring:cubic-bezier(.34,1.56,.64,1)}
+:root[data-theme="light"]{--bg:#f4f5f7;--ink:#17181d;--mute:#5c5f6a;--card:#fff;--line:rgba(0,0,0,.09);--bad:#c92a47;color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:radial-gradient(120% 70% at 50% 0,rgba(91,75,255,.13),transparent 70%) fixed,var(--bg);color:var(--ink);font-family:var(--body);min-height:100vh;overflow-x:hidden}
+main{position:relative;z-index:1;padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));pointer-events:none}
+main button,main input,main form,header{pointer-events:auto}
+#start{min-height:calc(100vh - 80px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;text-align:center}
+h1{font:700 clamp(3.2rem,15vw,7rem)/.98 var(--disp);margin:0;letter-spacing:-.01em}
+h1 .w{display:block;white-space:nowrap}
+h1 span.l{display:inline-block;animation:drop .9s var(--spring) both;animation-delay:calc(var(--i)*60ms)}
+@keyframes drop{from{opacity:0;transform:translateY(-70px) scale(.6,1.5)}}
+.btn{border:0;cursor:pointer;font:600 1.15rem var(--disp);color:#fff;background:var(--a);padding:16px 46px;border-radius:99px;box-shadow:0 12px 30px -10px var(--a);transition:transform .5s var(--spring)}
+.btn:hover{transform:scale(1.06)}.btn:active{transform:scale(.92,.86)}
+:focus-visible{outline:3px solid var(--d);outline-offset:3px}
+#open{animation:pop .8s .9s var(--spring) both}
+@keyframes pop{from{opacity:0;transform:scale(.2)}}
+form{width:min(360px,100%);display:flex;flex-direction:column;gap:14px;padding:24px;border-radius:32px;background:var(--card);border:1px solid var(--line);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);text-align:left;animation:morph .7s var(--spring) both}
+@keyframes morph{from{opacity:0;transform:scale(.45,.15);border-radius:99px}}
+form h2{margin:0;font:600 1.5rem var(--disp)}
+label{display:grid;gap:6px;font-weight:600;font-size:.9rem;color:var(--mute)}
+input{font:500 16px var(--body);color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:16px;padding:13px 14px;width:100%}
+input:focus{border-color:var(--a);outline:0}
+.link{background:none;border:0;color:var(--mute);font:600 .95rem var(--body);cursor:pointer;padding:6px}
+#err{min-height:1.3em;margin:0;color:var(--bad);font-weight:600;text-align:center}
+.shake{animation:shake .5s}
+@keyframes shake{20%{transform:translateX(-14px)}40%{transform:translateX(11px)}60%{transform:translateX(-7px)}80%{transform:translateX(3px)}}
+#home{max-width:760px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+header b{font:700 1.35rem var(--disp)}
+#hi{font:600 2rem var(--disp);margin:30px 0 4px;overflow-wrap:anywhere}
+.sub{margin:0 0 18px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.game{display:flex;flex-direction:column;align-items:flex-start;gap:14px;text-align:left;padding:16px;border-radius:26px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);animation:pop .6s var(--spring) both;animation-delay:calc(var(--i)*55ms)}
+.game.squish{animation:squish .55s}
+@keyframes squish{30%{transform:scale(1.08,.88)}55%{transform:scale(.94,1.07)}75%{transform:scale(1.03,.97)}}
+.ic{width:52px;height:52px;border-radius:18px;background:var(--t);display:grid;place-items:center}
+.ic svg{width:30px;height:30px;fill:none;stroke:#17153b;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.game strong{font:600 1.15rem var(--disp);display:block}
+.game small{color:var(--mute);font-size:.82rem}
+.nav{position:relative}
+#menu{position:absolute;right:0;top:100%;z-index:4;min-width:160px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 34px rgba(0,0,0,.35)}
+#menu button{width:100%;text-align:left;padding:12px;color:var(--bad)}
+#toast{position:fixed;z-index:3;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,160px);visibility:hidden;background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:99px;font-weight:600;width:max-content;max-width:90vw;text-align:center;transition:transform .5s var(--spring),visibility .5s}
+#toast.on{transform:translate(-50%,0);visibility:visible}
+#wipe{position:fixed;z-index:5;border-radius:50%;background:var(--a);width:40px;height:40px;margin:-20px;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<main>
+  <section id="start">
+    <h1 id="title" aria-label="Ibi's Arcade"></h1>
+    <button class="btn" id="open">Log in</button>
+    <form id="form" hidden novalidate>
+      <h2>Who's playing?</h2>
+      <label>Username<input id="user" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+      <label>Password<input id="pass" type="password" autocomplete="current-password"></label>
+      <p id="err" role="alert"></p>
+      <button class="btn" id="go">Let me in</button>
+      <button type="button" class="link" id="back">Back</button>
+    </form>
+  </section>
+  <section id="home" hidden>
+    <header><b>Ibi's Arcade</b><div class="nav"><button class="link" id="menubtn" aria-expanded="false" aria-controls="menu">☰ Menu</button><div id="menu" hidden><button class="link" id="out">Log out</button></div></div></header>
+    <h2 id="hi"></h2>
+    <p class="sub">Games are being built one at a time.</p>
+    <div class="grid" id="grid"></div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<script>
+const $=id=>document.getElementById(id), calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SB='https://xvoutobyfokjcdztyjyz.supabase.co', KEY='sb_publishable_RAq__Gr-0Ount61-uStR3w_C3ffrRUo';
+const STORE='ibi-session';
+const load=()=>{try{return JSON.parse(localStorage.getItem(STORE))}catch{return null}};
+const save=v=>{try{v?localStorage.setItem(STORE,JSON.stringify(v)):localStorage.removeItem(STORE)}catch{}};
+async function api(path,body,token){
+  const h={apikey:KEY,'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;
+  let r;try{r=await fetch(SB+path,{method:body?'POST':'GET',headers:h,body:body&&JSON.stringify(body)})}catch{throw {kind:'network'}}
+  const text=await r.text();let data=null;try{data=text?JSON.parse(text):null}catch{}
+  if(!r.ok)throw {kind:'http',status:r.status,code:data&&(data.error_code||data.code)};
+  return data}
+async function startSession(s){
+  const rows=await api('/rest/v1/profiles?select=display_name,role,status&id=eq.'+s.user.id,null,s.access_token);
+  const me=rows&&rows[0];
+  if(!me)throw {kind:'noprofile'};
+  if(me.status!=='active')throw {kind:'suspended'};
+  api('/rest/v1/rpc/touch_last_seen',{},s.access_token).catch(()=>{});
+  return {access:s.access_token,refresh:s.refresh_token,me}}
+async function signIn(u,p){
+  try{return await startSession(await api('/auth/v1/token?grant_type=password',{email:u+'@ibisarcade.local',password:p}))}
+  catch(x){
+    if(x.code==='invalid_credentials'){
+      let found=null;try{found=await api('/rest/v1/rpc/account_exists',{name:u})}catch{}
+      x.kind=found===true?'password':found===false?'missing':'either'}
+    throw x}}
+function explain(x){
+  if(x.kind==='network')return "Can't connect. Check your internet, and open the site from its GitHub Pages link in Chrome, not a file preview.";
+  if(x.kind==='password')return 'Wrong password. Try again.';
+  if(x.kind==='missing')return "No account with that username yet. Ask Ibi to make one.";
+  if(x.kind==='either')return 'Wrong username or password.';
+  if(x.kind==='suspended')return 'This account is suspended.';
+  if(x.kind==='noprofile')return 'Account setup is incomplete. Run 02_login.sql in Supabase.';
+  if(x.code==='email_not_confirmed')return "This account isn't confirmed yet in Supabase.";
+  if(x.status===429)return 'Too many tries. Wait a minute.';
+  if(x.status===401)return 'The server rejected the app key (error 401).';
+  if(x.status===404)return "The database isn't set up yet (error 404). Run 01_accounts.sql.";
+  return 'Server problem'+(x.status?' (error '+x.status+')':'')+'. Try again.'}
+
+let n=0;
+["Ibi's","Arcade"].forEach(word=>{const w=document.createElement('span');w.className='w';w.setAttribute('aria-hidden','true');
+  for(const ch of word){const s=document.createElement('span');s.className='l';s.style.setProperty('--i',n++);s.textContent=ch;w.append(s)}
+  $('title').append(w)});
+
+const P=['#ffb938','#ff6f91','#24cfae','#5b4bff'];
+const G=[
+['Chess','1v1 and bots','<path d="M8 27h16M10 23h12l-2-9 3-6-5 2-2-5-2 5-5-2 3 6z"/>'],
+['Ludo','Bots and 2v2','<rect x="5" y="5" width="22" height="22" rx="6"/><path d="M11 11h.1M21 11h.1M16 16h.1M11 21h.1M21 21h.1"/>'],
+['UNO rooms','5 to 6 players','<rect x="5" y="8" width="14" height="19" rx="3"/><path d="M13 5h11a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3"/>'],
+['Air hockey','Rooms or bots','<circle cx="12" cy="19" r="8"/><circle cx="12" cy="19" r="2.5"/><circle cx="24" cy="8" r="3.5"/>'],
+['8 ball pool','1v1','<circle cx="16" cy="16" r="12"/><circle cx="16" cy="13" r="3"/><circle cx="16" cy="19" r="3.5"/>'],
+['Racing','1v1','<path d="M7 28V4M7 6h18l-4 6 4 6H7"/>'],
+['Battleship','1v1','<path d="M4 21h24l-4 7H8zM10 21v-6h12v6M16 15V5"/>'],
+['Checkers','1v1 and bots','<ellipse cx="16" cy="12" rx="11" ry="5"/><path d="M5 12v8c0 3 5 5 11 5s11-2 11-5v-8"/>'],
+['Wordle','Solo or race','<path d="M4 8l5 17 7-14 7 14 5-17"/>'],
+['Tic tac toe','1v1 and bots','<path d="M12 4v24M20 4v24M4 12h24M4 20h24"/>']];
+G.forEach(([name,info,icon],i)=>{const b=document.createElement('button');b.className='game';b.style.setProperty('--i',i);
+  b.innerHTML=`<span class="ic" style="--t:${P[i%4]}"><svg viewBox="0 0 32 32">${icon}</svg></span><span><strong>${name}</strong><small>${info}</small></span>`;
+  b.onclick=()=>{b.style.animation='none';b.offsetWidth;b.style.animation='';b.classList.remove('squish');b.offsetWidth;b.classList.add('squish');toast(name+" isn't built yet")};
+  $('grid').append(b)});
+
+let tt;function toast(m){$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2000)}
+
+function show(open){$('form').hidden=!open;$('open').hidden=open;$('err').textContent='';if(open)$('user').focus()}
+$('open').onclick=()=>show(true);$('back').onclick=()=>show(false);
+
+function enter(me){$('start').hidden=true;$('home').hidden=false;$('hi').textContent='Hey '+me.display_name+(me.role==='admin'?' (admin)':'');scrollTo(0,0)}
+function fail(msg){const f=$('form');f.style.animation='none';f.offsetWidth;f.style.animation='shake .5s';$('err').textContent=msg}
+$('form').onsubmit=async e=>{e.preventDefault();
+  const u=$('user').value.trim().toLowerCase(), p=$('pass').value;
+  if(!u||!p)return fail('Enter your username and password.');
+  $('go').disabled=true;$('err').textContent='';let session;
+  try{session=await signIn(u,p)}catch(x){return fail(explain(x))}
+  finally{$('go').disabled=false}
+  save(session);const me=session.me;
+  $('pass').value='';
+  if(calm)return enter(me);
+  const r=$('go').getBoundingClientRect(), w=document.createElement('div');w.id='wipe';
+  w.style.left=r.x+r.width/2+'px';w.style.top=r.y+r.height/2+'px';document.body.append(w);
+  const big=Math.hypot(innerWidth,innerHeight)/18;
+  w.animate([{transform:'scale(0)'},{transform:`scale(${big})`}],{duration:520,easing:'cubic-bezier(.6,0,.3,1)',fill:'forwards'}).onfinish=()=>{
+    enter(me);w.animate([{opacity:1},{opacity:0}],{duration:420,fill:'forwards'}).onfinish=()=>w.remove()}};
+function signedOut(msg){save(null);$('menu').hidden=true;$('home').hidden=true;$('start').hidden=false;$('user').value='';$('pass').value='';show(!!msg);if(msg)$('err').textContent=msg}
+$('menubtn').onclick=e=>{e.stopPropagation();$('menu').hidden=!$('menu').hidden;$('menubtn').setAttribute('aria-expanded',!$('menu').hidden)};
+addEventListener('click',()=>{$('menu').hidden=true;$('menubtn').setAttribute('aria-expanded',false)});
+$('out').onclick=()=>{const s=load();signedOut();if(s)api('/auth/v1/logout?scope=local',{},s.access).catch(()=>{})};
+// stay logged in: show the arcade straight away, then renew the session quietly
+async function resume(){const old=load();if(!old)return;enter(old.me);
+  try{const fresh=await api('/auth/v1/token?grant_type=refresh_token',{refresh_token:old.refresh});
+    // keep the new token even if the profile request fails
+    if(!load())return;save({access:fresh.access_token,refresh:fresh.refresh_token,me:old.me});
+    const next=await startSession(fresh);if(load()){save(next);enter(next.me)}}
+  catch(x){if(x.kind==='suspended')signedOut(explain(x));else if(x.status===400||x.status===401||x.status===403)signedOut('Your session ended. Log in again.')}}
+resume();
+</script>
+</body>
+</html>
