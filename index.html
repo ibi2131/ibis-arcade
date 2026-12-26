@@ -78,7 +78,34 @@ a.row:hover,a.row.on{background:var(--card)}
 .tile:active{transform:scale(.93)}
 .tile .av{width:46px;height:46px}
 .modes{display:grid;gap:10px;margin-top:18px}
-.modes button{background:var(--card);border-radius:18px;padding:16px;text-align:left}
+.modes .mode{display:block;background:var(--card);border-radius:18px;padding:16px;text-align:left}
+select{font-size:16px;background:var(--rail);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;width:100%}
+.ch-check{display:flex;align-items:center;gap:10px}.ch-check input{width:22px;height:22px;flex:none}
+.ch-game{display:grid;gap:8px;max-width:min(520px,calc(100dvh - 230px));min-width:280px;margin:0 auto;justify-items:stretch}
+.ch-game>.ghost{justify-self:start}
+.ch-wrap{position:relative}
+.ch-board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:10px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.ch-sq{position:relative;background:#e9e6f7;min-width:0;min-height:0}.ch-dark{background:#8377c9}
+.ch-last{box-shadow:inset 0 0 0 100px rgba(255,214,70,.42)}.ch-sel{box-shadow:inset 0 0 0 100px rgba(47,209,154,.55)}
+.ch-hint{box-shadow:inset 0 0 0 4px #1fb6ff}
+.ch-check.ch-sq,.ch-sq.ch-check{display:block;background:radial-gradient(circle,#ff4d6d 35%,transparent 75%),#8377c9}
+.ch-dot::after{content:"";position:absolute;inset:36%;border-radius:50%;background:rgba(20,21,25,.35)}
+.ch-take::after{content:"";position:absolute;inset:3%;border-radius:50%;border:4px solid rgba(20,21,25,.35)}
+.ch-pc{position:absolute;inset:4%;width:92%;height:92%;z-index:1;pointer-events:none}
+.ch-face .ch-pc.ch-b{transform:rotate(180deg)}
+.ch-rank,.ch-file{position:absolute;font:700 9px var(--body);color:#3c3470;pointer-events:none}.ch-dark .ch-rank,.ch-dark .ch-file{color:#fff}
+.ch-rank{left:2px;top:1px}.ch-file{right:2px;bottom:0}
+.ch-ghost{position:fixed;z-index:9;transform:translate(-50%,-75%) scale(1.3);pointer-events:none;inset:auto}
+.ch-player{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:8px 12px;min-height:42px;border:2px solid transparent}
+.ch-turn{border-color:var(--a)}
+.ch-taken{flex:1;display:flex;align-items:center;flex-wrap:wrap;min-width:0}.ch-taken .ch-pc{position:static;width:17px;height:17px;margin-right:-4px}.ch-taken small{margin-left:8px}
+.ch-clock{font:700 1.2rem var(--disp);font-variant-numeric:tabular-nums}
+.ch-status{font-weight:600;text-align:center;min-height:1.3em}
+.ch-controls{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.ch-controls .ghost{padding:9px 12px}
+.ch-moves{font-size:12px;max-height:54px;overflow:auto;text-align:center}
+.ch-over{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,10,14,.6);border-radius:10px;z-index:2}
+.ch-over .box{width:min(250px,86%);text-align:center}
+.ch-over .ch-promo{width:min(280px,94%)}.ch-promo div{display:flex;gap:4px;justify-content:center}.ch-promo .ghost{padding:6px}.ch-promo .ch-pc{position:static;width:42px;height:42px;display:block}
 .rank{background:var(--card);margin-bottom:8px}
 .rank i{width:24px;font:700 1.1rem var(--disp);font-style:normal;text-align:center}
 .box{background:var(--card);border-radius:18px;padding:16px;display:grid;gap:12px;margin-top:14px}
@@ -98,6 +125,7 @@ a.row:hover,a.row.on{background:var(--card)}
 .lock{font-size:10px;font-weight:700}.pick:has(.lock) svg{width:34px;height:36px}.pick{align-content:center}.pick:has(.lock) .swatch{width:28px;height:28px}
 .pick.on{border-color:var(--a)}.pick svg{width:44px;height:48px}
 .swatch{width:36px;height:36px;border-radius:50%}
+.sheet{margin:0;max-height:none}.shead{display:flex;justify-content:space-between;align-items:center}
 dialog{width:min(360px,92vw);max-height:90vh;padding:0;border:0;background:none;color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.65)}
 dialog[open]{display:grid;gap:10px;animation:morph .45s var(--spring)}
@@ -128,10 +156,11 @@ dialog[open]{display:grid;gap:10px;animation:morph .45s var(--spring)}
 </div>
 <dialog id="modal"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+<script src="chess-game.js?v=2"></script>
 <script>
 const $=id=>document.getElementById(id);
 const URL_='https://xvoutobyfokjcdztyjyz.supabase.co', KEY='sb_publishable_RAq__Gr-0Ount61-uStR3w_C3ffrRUo';
-let sb, me=null, people={}, friends=[], unread={}, channel=null, timers=[], nonce=0, filter='All', board='overall', owned=new Set();
+let sb, me=null, people={}, friends=[], unread={}, channel=null, timers=[], nonce=0, filter='All', board='overall', owned=new Set(), groups=[], members=[], gunread={};
 
 // h('div.row', {onclick}, child, 'text') - text always goes in as text, never as HTML
 function h(tag,props,...kids){const[t,...c]=tag.split('.'),e=document.createElement(t);if(c.length)e.className=c.join(' ');
@@ -169,7 +198,16 @@ function card(p){const[t1,t2]=THEMES[has(THEMES,p.theme)?p.theme:'violet'];
     p.created_at?h('small.mute',null,'Joined '+new Date(p.created_at).toLocaleDateString([], {month:'long',year:'numeric'})):''));
   c.style.borderColor=t1;return c}
 function viewProfile(id){const p=people[id];if(!p)return;const d=$('modal');
-  d.replaceChildren(card(p),h('button.ghost',{onclick:()=>d.close()},'Close'));d.showModal()}
+  d.replaceChildren(card(p),me.role==='admin'&&p.id!==me.id?adminBox(p):'',h('button.ghost',{onclick:()=>d.close()},'Close'));if(!d.open)d.showModal()}
+function adminBox(p){const note=h('div',{role:'status'}),amount=h('input',{type:'number',value:500,ariaLabel:'Coins'});
+  const item=h('select',{ariaLabel:'Item'},Object.keys(ANIMALS).map(k=>h('option',{value:'pet:'+k},ANIMALS[k][1]+' pet')),Object.keys(THEMES).filter(k=>k!=='violet').map(k=>h('option',{value:'theme:'+k},k+' theme')));
+  const run=async(fn,args,done)=>{const{error}=await sb.rpc(fn,{target:p.id,...args});if(error){note.textContent="That didn't work.";return}
+    await loadData().catch(()=>{});note.textContent=done};
+  const coins=sign=>{const n=Math.trunc(+amount.value);if(!(n>0))return note.textContent='Type a number above 0.';run('admin_coins',{amount:sign*n},(sign>0?'Gave ':'Took ')+n+' coins.')};
+  const b=(t,fn)=>h('button.ghost',{type:'button',onclick:fn},t);
+  return h('div.box.sheet',null,h('b',null,'Admin · '+(p.coins||0)+' coins'),amount,h('div.ch-controls',null,b('Give coins',()=>coins(1)),b('Take coins',()=>coins(-1))),
+    item,h('div.ch-controls',null,b('Give item',()=>run('admin_item',{wanted:item.value,give:true},'Given.')),b('Remove item',()=>run('admin_item',{wanted:item.value,give:false},'Removed.'))),
+    p.role==='admin'?'':h('button.ghost.bad',{onclick:async e=>{const btn=e.currentTarget,next=!people[p.id].muted;await run('admin_mute',{mute:next},next?'Muted.':'Unmuted.');btn.textContent=people[p.id].muted?'Unmute':'Mute'}},p.muted?'Unmute':'Mute'),note)}
 
 const GAMES=[['Chess','Board'],['Checkers','Board'],['Connect Four','Board'],['Tic Tac Toe','Board'],['Battleship','Board'],['Othello','Board'],['Gomoku','Board'],['Backgammon','Board'],['Ludo','Board'],
 ['Snake Arena','Arcade'],['Cell Arena','Arcade'],['Tank Duel','Arcade'],['Air Hockey','Arcade'],['Platform Fighter','Arcade'],['Bomb Arena','Arcade'],['Racing Duel','Arcade'],['Mini Golf','Arcade'],['8 Ball Pool','Arcade'],
@@ -188,11 +226,13 @@ async function loadData(){
     sb.from('friendships').select('id,requester,addressee,status'),
     sb.from('messages').select('sender').eq('recipient',me.id).is('read_at',null)]);
   const inv=await sb.from('inventory').select('item');owned=new Set((inv.data||[]).map(x=>x.item));
+  const [g,gm,gu]=await Promise.all([sb.from('chat_groups').select('id,name'),sb.from('group_members').select('group_id,user_id'),sb.rpc('group_unread')]);
+  groups=g.data||[];members=gm.data||[];gunread=Object.fromEntries((gu.data||[]).map(x=>[x.group_id,Number(x.unread)]));
   people=Object.fromEntries(check(p).map(x=>[x.id,x]));friends=check(f);
   unread={};for(const m of check(u))unread[m.sender]=(unread[m.sender]||0)+1;
   me=people[me.id]||me}
 const other=f=>people[f.requester===me.id?f.addressee:f.requester];
-function badges(){const n=Object.values(unread).reduce((a,b)=>a+b,0)+friends.filter(f=>f.status==='pending'&&f.addressee===me.id).length;
+function badges(){const n=[...Object.values(unread),...Object.values(gunread)].reduce((a,b)=>a+b,0)+friends.filter(f=>f.status==='pending'&&f.addressee===me.id).length;
   const a=$('nav-home');a.querySelector('.badge')?.remove();if(n)a.append(h('span.badge',null,String(n)))}
 
 // ---------- chats page ----------
@@ -202,6 +242,8 @@ function fillSide(){const box=$('list');if(!box)return;const cur=location.hash;
   const mates=friends.filter(f=>f.status==='accepted'&&other(f)).sort((a,b)=>online(other(b))-online(other(a)));
   const person=(f,extra,sub)=>{const p=other(f);return h('div.row',null,h('button',{onclick:()=>viewProfile(p.id),ariaLabel:'View profile'},avatar(p,true)),h('span.grow',null,h('b',null,p.display_name),h('small',null,sub||'@'+p.username)),...extra)};
   box.replaceChildren(
+    h('div.shead',null,h('h3',null,'Groups'),h('button.ghost',{onclick:()=>newGroup()},'+ New')),
+    ...groups.map(g=>h('a.row'+(cur==='#group/'+g.id?'.on':''),{href:'#group/'+g.id},groupIcon(g),h('span.grow',null,h('b',null,g.name),h('small',null,members.filter(m=>m.group_id===g.id).length+' members')),gunread[g.id]?h('span.badge',null,String(gunread[g.id])):'')),
     incoming.length?h('h3',null,'Friend requests'):'',
     ...incoming.map(f=>person(f,[h('button.ghost',{onclick:()=>act(sb.from('friendships').update({status:'accepted'}).eq('id',f.id))},'Accept'),
       h('button.ghost.bad',{onclick:()=>act(sb.from('friendships').delete().eq('id',f.id)),ariaLabel:'Decline'},'✕')])),
@@ -219,37 +261,57 @@ async function addFriend(e){e.preventDefault();const name=$('fname').value.trim(
   if(friends.some(f=>other(f)?.id===p.id))return say('frienderr','Already friends or requested. Check the list.');
   $('fname').value='';act(sb.from('friendships').insert({addressee:p.id}))}
 
-async function fillChat(){const box=$('msgs');if(!box)return;const id=box.dataset.chat,mine=nonce;
-  let q=sb.from('messages').select('id,sender,recipient,body,created_at').order('id',{ascending:false}).limit(100);
-  q=q.or(`and(sender.eq.${me.id},recipient.eq.${id}),and(sender.eq.${id},recipient.eq.${me.id})`);
+async function fillChat(){const box=$('msgs');if(!box)return;const id=box.dataset.chat,isGroup=box.dataset.group==='1',mine=nonce;
+  let q=sb.from('messages').select('id,sender,body,created_at').order('id',{ascending:false}).limit(100);
+  q=isGroup?q.eq('group_id',id):q.or(`and(sender.eq.${me.id},recipient.eq.${id}),and(sender.eq.${id},recipient.eq.${me.id})`);
   let rows;try{rows=check(await q).reverse()}catch{if(mine===nonce)say('chaterr',"Couldn't load messages. Retrying.");return}
-  if(mine!==nonce)return;say('chatstatus',seen(people[id]));
+  if(mine!==nonce)return;say('chatstatus',isGroup?members.filter(m=>m.group_id===id).length+' members · tap for info':seen(people[id]));
   const last=rows.length?String(rows.at(-1).id):'none';
   if(box.dataset.last!==last){const stick=!box.dataset.last||box.scrollHeight-box.scrollTop-box.clientHeight<80;box.dataset.last=last;
     box.replaceChildren(...(rows.length?rows.map(m=>{const p=people[m.sender];return h('div.msg',null,h('button',{onclick:()=>viewProfile(m.sender),ariaLabel:'View profile'},avatar(p)),h('div.grow',null,h('b',null,p?p.display_name:'Someone'),
       h('small',null,new Date(m.created_at).toLocaleString([], {day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})),h('p',null,m.body)))}):[h('div.mute',null,'No messages yet. Say something.')]));
     if(stick)box.scrollTop=box.scrollHeight}
-  if(unread[id]&&!document.hidden){await sb.rpc('mark_read',{other:id});delete unread[id];badges();fillSide()}}
+  if(document.hidden)return;
+  if(!isGroup&&unread[id]){await sb.rpc('mark_read',{other:id});delete unread[id];badges();fillSide()}
+  if(isGroup&&gunread[id]){await sb.rpc('read_group',{gid:id});delete gunread[id];badges();fillSide()}}
 
-function chatsView(id){
+const groupIcon=g=>{const a=h('span.av',null,g.name[0].toUpperCase());a.style.background=colour(g.name);return a};
+const friendList=()=>friends.filter(f=>f.status==='accepted'&&other(f)).map(other);
+function sheet(...kids){const d=$('modal');d.replaceChildren(h('div.box.sheet',null,...kids),h('button.ghost',{onclick:()=>d.close()},'Close'));d.showModal()}
+function newGroup(){const chosen=new Set(),name=h('input',{maxLength:30,placeholder:'Group name',ariaLabel:'Group name'}),err=h('div.bad');
+  const list=me.role==='admin'?Object.values(people).filter(p=>p.id!==me.id):friendList();
+  sheet(h('h2',null,'New group'),name,...list.map(p=>h('label.ch-check',null,h('input',{type:'checkbox',onchange:e=>e.target.checked?chosen.add(p.id):chosen.delete(p.id)}),avatar(p),p.display_name)),
+    list.length?'':h('div.mute',null,'Add some friends first.'),err,
+    h('button.btn',{onclick:async()=>{if(!name.value.trim()||!chosen.size)return err.textContent='Add a name and pick at least one person.';
+      const{data,error}=await sb.rpc('create_group',{title:name.value.trim(),members:[...chosen]});
+      if(error)return err.textContent=me.muted?"You're muted.":"Couldn't make the group.";await loadData().catch(()=>{});$('modal').close();location.hash='group/'+data}},'Create'))}
+function groupInfo(g){const ids=members.filter(m=>m.group_id===g.id).map(m=>m.user_id);
+  const addable=(me.role==='admin'?Object.values(people):friendList()).filter(p=>!ids.includes(p.id));
+  sheet(h('h2',null,g.name),...ids.map(i=>people[i]).filter(Boolean).map(p=>h('button.row',{onclick:()=>{$('modal').close();viewProfile(p.id)}},avatar(p,true),h('span.grow',null,h('b',null,p.display_name),h('small',null,seen(p))))),
+    ...addable.map(p=>h('button.ghost',{onclick:async()=>{const{error}=await sb.rpc('add_member',{gid:g.id,who:p.id});if(!error){await loadData().catch(()=>{});$('modal').close();fillSide()}}},'+ Add '+p.display_name)),
+    h('button.ghost.bad',{onclick:async e=>{const b=e.currentTarget;if(b.textContent!=='Sure?'){b.textContent='Sure?';return}
+      await sb.rpc('leave_group',{gid:g.id});await loadData().catch(()=>{});$('modal').close();location.hash='home'}},'Leave group'))}
+
+function chatsView(id,isGroup){
   const side=h('aside.side',null,h('h2',null,"Ibi's Arcade"),
     h('form.addf',{onsubmit:addFriend},h('input',{id:'fname',placeholder:'Add friend by username',autocapitalize:'none',ariaLabel:'Friend username'}),h('button.ghost',null,'Add')),
     h('div.bad',{id:'frienderr'}),h('div',{id:'list'}));
-  let main;const p=people[id];
-  if(p){
-    const canSend=friends.some(f=>f.status==='accepted'&&other(f)?.id===id);
+  let main;const p=!isGroup&&people[id],g=isGroup&&groups.find(x=>x.id===id);
+  if(p||g){
+    const isFriend=p&&friends.some(f=>f.status==='accepted'&&other(f)?.id===id);
+    const canSend=!me.muted&&(!!g||isFriend);
     const input=h('input',{placeholder:'Message',maxLength:1000,disabled:!canSend,ariaLabel:'Message',autocomplete:'off'}),btn=h('button.btn',{disabled:!canSend},'Send');
     main=h('section.chat',null,h('header.top',null,h('a.ghost',{href:'#home',id:'back',ariaLabel:'Back'},'←'),
-      h('button.row.grow',{onclick:()=>viewProfile(id),ariaLabel:'View profile'},avatar(p),h('span.grow',null,h('b',null,p.display_name),h('small',{id:'chatstatus'}))),
-      canSend?h('button.ghost.bad',{onclick:e=>{const b=e.currentTarget;if(b.textContent!=='Sure?'){b.textContent='Sure?';return}
+      h('button.row.grow',{onclick:()=>g?groupInfo(g):viewProfile(id)},g?groupIcon(g):avatar(p),h('span.grow',null,h('b',null,g?g.name:p.display_name),h('small',{id:'chatstatus'}))),
+      isFriend?h('button.ghost.bad',{onclick:e=>{const b=e.currentTarget;if(b.textContent!=='Sure?'){b.textContent='Sure?';return}
         const f=friends.find(f=>other(f)?.id===id);act(sb.from('friendships').delete().eq('id',f.id)).then(()=>location.hash='home')}},'Unfriend'):''),
-      h('div',{id:'msgs'}),h('div.bad',{id:'chaterr',role:'alert'},canSend?'':"You're not friends, so you can't message them."),
+      h('div',{id:'msgs'}),h('div.bad',{id:'chaterr',role:'alert'},me.muted?'You have been muted by the admin.':canSend?'':"You're not friends, so you can't message them."),
       h('form.send',{onsubmit:async e=>{e.preventDefault();const text=input.value.trim();if(!text)return;btn.disabled=true;say('chaterr','');
-        const{error}=await sb.from('messages').insert({recipient:id,body:text});btn.disabled=false;
+        const{error}=await sb.from('messages').insert(g?{group_id:id,body:text}:{recipient:id,body:text});btn.disabled=false;
         if(error)return say('chaterr',"Message didn't send. Try again.");input.value='';fillChat()}},input,btn));
-    main.querySelector('#msgs').dataset.chat=id}
+    const m=main.querySelector('#msgs');m.dataset.chat=id;m.dataset.group=g?'1':''}
   else main=h('section.chat',null,h('div.page.mute',null,'Pick a chat.'));
-  $('view').className=p?'has-chat':'no-chat';$('view').replaceChildren(side,main);fillSide();fillChat()}
+  $('view').className=p||g?'has-chat':'no-chat';$('view').replaceChildren(side,main);fillSide();fillChat()}
 
 // ---------- games ----------
 const page=(...kids)=>{$('view').className='';$('view').replaceChildren(h('div.page',null,h('div.wrap',null,...kids)))};
@@ -257,10 +319,15 @@ function gamesView(){const tile=([n,c])=>{const i=h('span.av',null,n[0]);i.style
   page(h('h2',null,'Games'),h('div.mute',null,'Being built one at a time.'),
     h('div.chips',null,['All','Board','Arcade','Party'].map(c=>h('button'+(c===filter?'.on':''),{onclick:()=>{filter=c;gamesView()}},c))),
     h('div.grid',null,GAMES.filter(g=>filter==='All'||g[1]===filter).map(tile)))}
-function gameView(s){const g=GAMES.find(g=>slug(g[0])===s);if(!g)return gamesView();
-  const mode=(t,d)=>h('button',{disabled:true},h('b',null,t),h('div.mute',null,d+' · not built yet'));
+let leaveGame=null;
+function gameView(s,sub){const g=GAMES.find(g=>slug(g[0])===s);if(!g)return gamesView();
+  if(s==='chess'&&(sub==='bots'||sub==='local')){
+    if(!window.IbiChess)return page(h('a.ghost',{href:'#game/chess'},'← Chess'),h('div.box',null,'Chess file is missing. Upload chess-game.js next to index.html.'));
+    const root=h('div');page(root);leaveGame=window.IbiChess.mount(root,sub==='bots'?'bot':'local');return}
+  const mode=(t,d,link)=>link?h('a.mode',{href:link},h('b',null,t),h('div.mute',null,d)):h('button.mode',{disabled:true},h('b',null,t),h('div.mute',null,d+' · not built yet'));
+  const chess=s==='chess';
   page(h('a.ghost',{href:'#games'},'← Games'),h('h2',{style:'margin-top:16px'},g[0]),h('div.mute',null,g[1]),
-    h('div.modes',null,mode('Online','Room codes and friends'),mode('Bots','Play the computer'),mode('Same screen','Local multiplayer')))}
+    h('div.modes',null,mode('Online','Room codes and friends'),mode('Bots','Play the computer',chess&&'#game/chess/bots'),mode('Same screen','Two players, one phone',chess&&'#game/chess/local')))}
 
 // ---------- leaderboards ----------
 async function ranksView(){const mine=nonce,list=h('div',null,h('div.mute',null,'Loading...'));
@@ -306,13 +373,16 @@ function meView(){
     h('form.box',{onsubmit:async e=>{e.preventDefault();if(pw.value.length<8)return m2.textContent='Use at least 8 characters.';
       const{error}=await sb.auth.updateUser({password:pw.value.toLowerCase()});m2.textContent=error?"Couldn't change it: "+error.message:'Password changed.';if(!error)pw.value=''}},
       h('label',null,'New password',pw),m2,h('button.btn',null,'Change password')),
+    me.role==='admin'?h('div.box',null,h('h3',null,'Admin panel'),h('div.mute',null,'Tap anyone to mute them or give coins and items.'),
+      Object.values(people).filter(p=>p.id!==me.id).map(p=>h('button.row',{onclick:()=>viewProfile(p.id)},avatar(p,true),h('span.grow',null,h('b',null,p.display_name),h('small',null,(p.muted?'Muted · ':'')+(p.coins||0)+' coins'))))):'',
     h('button.ghost.bad',{style:'margin-top:16px',onclick:()=>sb.auth.signOut({scope:'local'})},'Log out'))}
 
 // ---------- routing and session ----------
-function route(){if(!me||$('app').hidden)return;nonce++;$('modal').close();const[tab,arg]=location.hash.slice(1).split('/');
+function route(){if(!me||$('app').hidden)return;nonce++;$('modal').close();const[tab,arg,sub]=location.hash.slice(1).split('/');
+  if(leaveGame){leaveGame();leaveGame=null}
   const nav={games:'games',game:'games',ranks:'ranks',me:'me'}[tab]||'home';
   for(const a of $('nav').children)a.classList.toggle('on',a.id==='nav-'+nav);
-  if(tab==='games')gamesView();else if(tab==='game')gameView(arg);else if(tab==='ranks')ranksView();else if(tab==='me')meView();else chatsView(tab==='chat'?arg:null);badges()}
+  if(tab==='games')gamesView();else if(tab==='game')gameView(arg,sub);else if(tab==='ranks')ranksView();else if(tab==='me')meView();else chatsView(tab==='chat'||tab==='group'?arg:null,tab==='group');badges()}
 addEventListener('hashchange',route);
 let busy=false;
 async function refresh(){if(!me||busy||$('app').hidden)return;busy=true;
@@ -328,9 +398,10 @@ async function start(user){
   $('start').hidden=true;$('app').hidden=false;beat();route();
   timers.forEach(clearInterval);timers=[setInterval(beat,45000),setInterval(refresh,8000)];
   channel=sb.channel('social').on('postgres_changes',{event:'*',schema:'public',table:'messages'},()=>setTimeout(refresh,100))
+    .on('postgres_changes',{event:'*',schema:'public',table:'group_members'},()=>setTimeout(refresh,100))
     .on('postgres_changes',{event:'*',schema:'public',table:'friendships'},()=>setTimeout(refresh,100)).subscribe()}
-function stop(){$('modal').close();me=null;nonce++;timers.forEach(clearInterval);if(channel){sb.removeChannel(channel);channel=null}
-  people={};friends=[];unread={};owned=new Set();$('view').replaceChildren();$('app').hidden=true;$('start').hidden=false;$('form').hidden=true;$('open').hidden=false;$('pass').value='';history.replaceState(null,'',location.pathname)}
+function stop(){if(leaveGame){leaveGame();leaveGame=null}$('modal').close();me=null;nonce++;timers.forEach(clearInterval);if(channel){sb.removeChannel(channel);channel=null}
+  people={};friends=[];unread={};groups=[];members=[];gunread={};owned=new Set();$('view').replaceChildren();$('app').hidden=true;$('start').hidden=false;$('form').hidden=true;$('open').hidden=false;$('pass').value='';history.replaceState(null,'',location.pathname)}
 
 let n=0;["Ibi's","Arcade"].forEach(word=>{const w=h('span.w',{ariaHidden:'true'});for(const ch of word){const s=h('span.l',null,ch);s.style.setProperty('--i',n++);w.append(s)}$('title').append(w)});
 function showForm(msg){$('form').hidden=false;$('open').hidden=true;$('err').textContent=msg||''}
