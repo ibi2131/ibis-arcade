@@ -304,7 +304,7 @@ function meView(){
       h('h3',null,'Profile picture'),avatars,h('h3',null,'Theme'),themes,h('h3',null,'Pet'),pets,h('label',null,'Pet name',field('pet_name',16)),
       h('label',null,'Display name',field('display_name',30)),h('label',null,'Bio',field('bio',160)),m1,h('button.btn',null,'Save profile')),
     h('form.box',{onsubmit:async e=>{e.preventDefault();if(pw.value.length<8)return m2.textContent='Use at least 8 characters.';
-      const{error}=await sb.auth.updateUser({password:pw.value});m2.textContent=error?"Couldn't change it: "+error.message:'Password changed.';if(!error)pw.value=''}},
+      const{error}=await sb.auth.updateUser({password:pw.value.toLowerCase()});m2.textContent=error?"Couldn't change it: "+error.message:'Password changed.';if(!error)pw.value=''}},
       h('label',null,'New password',pw),m2,h('button.btn',null,'Change password')),
     h('button.ghost.bad',{style:'margin-top:16px',onclick:()=>sb.auth.signOut({scope:'local'})},'Log out'))}
 
@@ -347,7 +347,10 @@ $('open').onclick=()=>{showForm();$('user').focus()};
 $('form').onsubmit=async e=>{e.preventDefault();const u=$('user').value.trim().toLowerCase(),p=$('pass').value;
   if(!u||!p)return fail('Enter your username and password.');
   $('go').disabled=true;$('err').textContent='';
-  try{const{data,error}=await sb.auth.signInWithPassword({email:u+'@ibisarcade.local',password:p});
+  try{const enter=password=>sb.auth.signInWithPassword({email:u+'@ibisarcade.local',password});
+    // passwords are stored lowercase; the second try covers older ones that have capitals
+    let{data,error}=await enter(p.toLowerCase());
+    if(error?.code==='invalid_credentials'&&p!==p.toLowerCase())({data,error}=await enter(p));
     if(error){if(error.code==='invalid_credentials'){const r=await sb.rpc('account_exists',{name:u});
         return fail(r.data===true?'Wrong password. Try again.':r.data===false?'No account with that username yet. Ask Ibi to make one.':'Wrong username or password.')}
       throw error}
