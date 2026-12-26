@@ -1,4 +1,4 @@
-// Ibi's Arcade: chess (bots + same screen). Rules by chess.js, bot brain by Stockfish (GPL v3).
+// Ibi's Arcade: chess (online, bots, same screen). Rules by chess.js, bot brain by Stockfish (GPL v3).
 // Piece art: Cburnett, CC BY-SA 3.0, via cm-chessboard.
 (()=>{
 const CDN='https://cdn.jsdelivr.net/npm/';
@@ -28,7 +28,9 @@ let audio;
 function tick(freq){try{audio||=new AudioContext();const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.frequency.value=freq;
   g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.09);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.1)}catch{}}
 
-function mount(root,mode){
+function mount(root,mode,net){
+  const online=mode==='online';
+  let room=null,offset=0,ver=0,syncing=false,again=false,channel=null,poll=null,shown='',flagged=0,closed=false;
   let dead=false,game,cfg,worker=null,thinking=false,selected=null,hint=null,last=null,flipped=false,over=null,clock=null,timer=null,sureResign=false;
   const kill=()=>{if(worker)worker.terminate();worker=null;thinking=false};
   const mine=()=>mode==='local'||game.turn()===cfg.color;
@@ -83,7 +85,7 @@ function mount(root,mode){
   function bars(){
     const gone={w:[],b:[]},start={p:8,n:2,b:2,r:2,q:1},worth={p:1,n:3,b:3,r:5,q:9},score={w:0,b:0};
     for(const c of 'wb'){for(const t in start){const have=game.board().flat().filter(p=>p&&p.color===c&&p.type===t).length;for(let i=have;i<start[t];i++)gone[c].push(c+t);score[c]+=have*worth[t]}}
-    const bar=(el,c)=>{const name=mode==='local'?(c==='w'?'White':'Black'):c===cfg.color?'You':LEVELS[cfg.level][0]+' bot';
+    const bar=(el,c)=>{const name=mode==='local'?(c==='w'?'White':'Black'):c===cfg.color?'You':online?who(c==='w'?room.white:room.black):LEVELS[cfg.level][0]+' bot';
       const other=c==='w'?'b':'w',lead=score[c]-score[other],ms=clock?.[c];
       el.className='ch-player'+(!over&&game.turn()===c?' ch-turn':'');
       el.replaceChildren(...[h('b',null,name),h('span.ch-taken',null,gone[other].map(piece),lead>0?h('small',null,'+'+lead):null),
@@ -97,13 +99,17 @@ function mount(root,mode){
     if(game.in_threefold_repetition())return 'Draw by threefold repetition';
     if(game.in_draw())return 'Draw by the fifty-move rule';
     return null}
-  function save(){write(over?null:{mode,cfg,clock,moves:game.history()})}
+  function save(){if(!online)write(over?null:{mode,cfg,clock,moves:game.history()})}
   function end(text){over=text;kill();selected=hint=null;clearInterval(timer);save();draw();say();buttons();
     overlay.replaceChildren(h('div.box',null,h('b',null,text),h('button.btn',{onclick:()=>begin(cfg)},'Rematch'),h('button.ghost',{onclick:()=>{overlay.hidden=true}},'Look at board')));overlay.hidden=false}
-  function say(){status.textContent=over||(thinking?'Bot is thinking…':(mode==='local'?(game.turn()==='w'?'White':'Black')+' to move':'Your move')+(game.in_check()?' · check!':''));
+  function say(){status.textContent=over||(online?(mine()?'Your move':who(cfg.color==='w'?room.black:room.white)+"'s move")+(game.in_check()?' · check!':''):thinking?'Bot is thinking…':(mode==='local'?(game.turn()==='w'?'White':'Black')+' to move':'Your move')+(game.in_check()?' · check!':''));
     const list=game.history();moves.textContent=list.map((m,i)=>(i%2?'':(i/2+1)+'. ')+m).join(' ');moves.scrollTop=moves.scrollHeight}
   function buttons(){
     const b=(text,fn,off)=>h('button.ghost',{onclick:fn,disabled:!!off},text);
+    if(online){const offer=room.draw_offer;
+      return controls.replaceChildren(b('Flip',()=>{flipped=!flipped;draw()}),...(over?[b(rematchLabel(),rematch),b('Lobby',()=>{location.hash='game/chess/online'})]:
+        [b(offer===net.me?'Draw offered':offer?'Accept draw':'Offer draw',()=>call('chess_draw'),offer===net.me),
+         b(sureResign?'Sure?':'Resign',()=>{if(!sureResign){sureResign=true;return buttons()}sureResign=false;call('chess_resign')})]))}
     controls.replaceChildren(
       b('Undo',undo,!game.history().length||(mode==='bot'&&!game.history({verbose:true}).some(m=>m.color===cfg.color))),
       b('Hint',askHint,over||thinking||!mine()),
@@ -122,7 +128,7 @@ function mount(root,mode){
       overlay.replaceChildren(h('div.box.ch-promo',null,h('b',null,'Promote to'),h('div',null,['q','r','b','n'].map(t=>h('button.ghost',{ariaLabel:{q:'Queen',r:'Rook',b:'Bishop',n:'Knight'}[t],onclick:()=>{overlay.hidden=true;commit({from,to,promotion:t})}},piece(game.turn()+t))))));
       overlay.hidden=false;return true}
     commit({from,to});return true}
-  function commit(m,animate=true){const done=game.move(m);if(!done)return;last=done;selected=hint=null;sureResign=false;tick(done.captured?220:420);after(animate)}
+  function commit(m,animate=true){const done=game.move(m);if(!done)return;last=done;selected=hint=null;sureResign=false;tick(done.captured?220:420);if(online)return send(done,animate);after(animate)}
   function down(e){
     const sq=e.target.closest('.ch-sq')?.dataset.sq;if(!sq||over||thinking||!mine())return;e.preventDefault();
     if(selected&&selected!==sq&&tryMove(selected,sq))return;
@@ -163,9 +169,103 @@ function mount(root,mode){
     ask(skill,depth,ms,m=>{thinking=true;play(m)})}
   function askHint(){ask(20,12,1200,m=>{hint=m;draw();say();buttons()})}
 
+  // ----- online -----
+  const who=id=>net.people()[id]?.display_name||'Your opponent';
+  const picker=opts=>{const s=h('select',null,opts.map(([v,t])=>h('option',{value:v},t)));return s};
+  const go=id=>{location.hash='game/chess/online/'+id};
+  const problem=e=>/no such room/.test(e?.message)?'No room with that code.':/full/.test(e?.message)?'That room is already full.':
+    e?.code==='PGRST202'||e?.code==='PGRST205'||e?.code==='42P01'?"Online chess isn't set up in the database yet.":"Couldn't connect. Try again.";
+  const back=(label,href)=>h('a.ghost',{href},'← '+label);
+
+  async function lobby(){
+    const color=picker([['r','Random'],['w','White'],['b','Black']]),time=picker([[10,'10 minutes'],[5,'5 minutes'],[3,'3 minutes'],[0,'No clock']]);
+    const code=h('input',{maxLength:5,placeholder:'ROOM CODE',ariaLabel:'Room code',autocapitalize:'characters',autocomplete:'off'});
+    const note=h('div.bad',{role:'alert'}),games=h('div');
+    const run=async(btn,fn,args)=>{btn.disabled=true;note.textContent='';const{data,error}=await net.sb.rpc(fn,args);btn.disabled=false;if(dead)return;if(error)return void(note.textContent=problem(error));go(data)};
+    root.replaceChildren(back('Chess','#game/chess'),h('h2',{style:'margin:14px 0'},'Play online'),
+      h('div.box',null,h('b',null,'Make a room'),h('label',null,'You play',color),h('label',null,'Clock',time),
+        h('button.btn',{onclick:e=>run(e.currentTarget,'chess_create',{mins:+time.value,color:color.value})},'Create room')),
+      h('form.box',{onsubmit:e=>{e.preventDefault();if(code.value.trim())run(e.submitter,'chess_join',{room_code:code.value})}},h('b',null,'Join a room'),code,h('button.btn',null,'Join')),
+      note,games,h('small.mute',null,'A win gets 35 coins and moves your chess rating. Games under 4 moves don\'t count.'));
+    const{data,error}=await net.sb.from('chess_rooms').select('id,code,status,host,invited,white,black').neq('status','done').order('created_at',{ascending:false}).limit(10);
+    if(dead)return;if(error)return void(note.textContent=problem(error));
+    if(data.length)games.replaceChildren(h('div.box',null,h('b',null,'Your open games'),data.map(r=>{
+      const foe=r.status==='playing'?(r.white===net.me?r.black:r.white):r.invited===net.me?r.host:r.invited;
+      return h('button.ghost',{onclick:()=>go(r.id)},r.status==='playing'?'Resume vs '+who(foe):r.invited===net.me?who(foe)+' wants a rematch':'Room '+r.code+' · waiting')})))}
+
+  function waiting(){
+    const note=h('div.mute',{role:'status'});
+    const copy=h('button.ghost',{onclick:()=>{navigator.clipboard.writeText(room.code).then(()=>{note.textContent='Copied.'},()=>{note.textContent='Long press the code to copy it.'})}},'Copy code');
+    const invite=f=>h('button.ghost',{onclick:async e=>{const b=e.currentTarget;b.disabled=true;
+      const{error}=await net.sb.from('messages').insert({recipient:f.id,body:'♟ Play chess with me! Room code: '+room.code});
+      b.disabled=!error;b.textContent=error?"Couldn't send to "+f.display_name:'Sent to '+f.display_name}},'Invite '+f.display_name);
+    root.replaceChildren(back('Lobby','#game/chess/online'),
+      h('div.box',{style:'text-align:center'},h('div.mute',null,room.invited?'Waiting for '+who(room.invited)+' to accept':'Room code'),
+        room.invited?null:h('b',{style:'font:700 2.6rem var(--disp);letter-spacing:.18em;user-select:all'},room.code),
+        room.invited?null:copy,note,h('small.mute',null,'This screen starts the game by itself when they join.')),
+      room.invited?null:h('div.box',null,h('b',null,'Invite a friend'),net.friends().length?net.friends().map(invite):h('div.mute',null,'No friends added yet.')))}
+
+  const reasons={mate:'by checkmate',time:'on time',resign:'by resignation',stalemate:'by stalemate',material:'(not enough pieces to mate)',repetition:'by repetition',fifty:'by the fifty-move rule',agreed:'by agreement'};
+  const rematchLabel=()=>room.next_room?'Join rematch':'Rematch';
+  async function rematch(){const{data,error}=await net.sb.rpc('chess_rematch',{rid:room.id});if(dead)return;if(error)return void(status.textContent=problem(error));go(data)}
+  function result(){
+    const mineSide=cfg.color,won=room.winner===mineSide,delta=mineSide==='w'?room.white_delta:room.black_delta;
+    over=(room.winner==='draw'?'Draw ':won?'You win ':who(room.winner==='w'?room.white:room.black)+' wins ')+(reasons[room.reason]||'');
+    const reward=delta==null?'Under 4 moves, so it doesn\'t count.':[won&&room.coins_paid?'+'+room.coins_paid+' coins':null,'Chess rating '+(delta>0?'+':'')+delta].filter(Boolean).join(' · ');
+    overlay.replaceChildren(h('div.box',null,h('b',null,over),h('div.mute',null,reward),h('button.btn',{onclick:rematch},rematchLabel()),h('button.ghost',{onclick:()=>{overlay.hidden=true;closed=true}},'Look at board')));
+    overlay.hidden=closed}
+
+  async function call(fn){const{error}=await net.sb.rpc(fn,{rid:room.id});if(dead)return;if(error)status.textContent=problem(error);sync()}
+  async function send(done,animate){
+    const ending=game.in_checkmate()?'mate':game.in_stalemate()?'stalemate':game.insufficient_material()?'material':game.in_threefold_repetition()?'repetition':game.in_draw()?'fifty':null;
+    ver++;thinking=true;draw(animate);status.textContent='Sending…';
+    const{error}=await net.sb.rpc('chess_move',{rid:room.id,ply:game.history().length-1,san:done.san,ending});
+    thinking=false;if(dead)return;
+    if(error){shown='';await sync();if(!over)status.textContent="That move didn't send. Try again.";return}
+    sync()}
+
+  function tickClock(){
+    if(!room||room.status!=='playing'||!cfg.minutes)return;
+    const turn=room.moves.length%2?'b':'w';clock={w:room.white_ms,b:room.black_ms};
+    if(room.moves.length){clock[turn]=Math.max(0,clock[turn]-(Date.now()+offset-Date.parse(room.turn_started)));
+      if(!clock[turn]&&Date.now()-flagged>3000){flagged=Date.now();const bare=game.board().flat().filter(p=>p&&p.color!==turn).length===1;
+        net.sb.rpc('chess_flag',{rid:room.id,bare}).then(()=>{if(!dead)sync()})}}
+    bars()}
+
+  async function sync(){
+    if(dead||thinking)return;if(syncing){again=true;return}syncing=true;const at=ver;
+    try{
+      const{data,error}=await net.sb.rpc('chess_state',{rid:net.room});
+      if(dead||at!==ver)return;
+      if(error){if(!shown)root.replaceChildren(back('Lobby','#game/chess/online'),h('div.box',null,problem(error)));else if(status&&!over)status.textContent='Connection problem, retrying…';return}
+      if(!data){root.replaceChildren(back('Lobby','#game/chess/online'),h('div.box',null,'That room is gone or isn\'t yours.'));return}
+      room=data;offset=Date.parse(data.now)-Date.now();
+      if(data.status==='waiting'){
+        if(data.host!==net.me){const r=await net.sb.rpc('chess_join',{room_code:data.code});if(!r.error)again=true;return}
+        if(shown!=='waiting'){shown='waiting';waiting()}return}
+      let fresh=false;
+      if(shown!=='game'){shown='game';fresh=true;cfg={color:data.white===net.me?'w':'b',minutes:data.minutes,face:false};game=new window.Chess();
+        selected=hint=last=null;over=null;flipped=cfg.color==='b';clock=data.minutes?{w:data.white_ms,b:data.black_ms}:null;layout();
+        root.querySelector('a.ghost').replaceWith(back('Lobby','#game/chess/online'));clearInterval(timer);timer=setInterval(tickClock,200)}
+      const have=game.history(),same=have.every((m,i)=>data.moves[i]===m);
+      if(!same){game=new window.Chess()}
+      const todo=data.moves.slice(game.history().length);
+      for(const m of todo)last=game.move(m)||last;
+      if(todo.length||!same||fresh){selected=null;overlay.hidden=true;const animate=!fresh&&same&&todo.length===1;if(animate)tick(last.captured?220:420);draw(animate)}
+      if(data.status==='done'){const key=data.winner+(data.next_room||'');if(over===null||overlay.dataset.key!==key){overlay.dataset.key=key;result()}draw();thinking=false}
+      tickClock();say();buttons();
+    }finally{syncing=false;if(again){again=false;sync()}}}
+
+  async function startOnline(){
+    if(!net.room)return lobby();
+    if(net.room.startsWith('join-')){const{data,error}=await net.sb.rpc('chess_join',{room_code:net.room.slice(5)});if(dead)return;
+      if(error)return void root.replaceChildren(back('Lobby','#game/chess/online'),h('div.box',null,problem(error)));return void location.replace('#game/chess/online/'+data)}
+    channel=net.sb.channel('chess-'+net.room).on('postgres_changes',{event:'*',schema:'public',table:'chess_rooms',filter:'id=eq.'+net.room},()=>sync()).subscribe();
+    poll=setInterval(()=>{if(!document.hidden)sync()},2500);sync()}
+
   root.replaceChildren(h('div.mute',null,'Loading chess…'));
-  load().then(()=>{if(!dead)setup()},()=>{if(!dead)root.replaceChildren(h('div.box',null,"Couldn't load chess. Check your internet.",h('a.ghost',{href:'#game/chess'},'Back')))});
-  return ()=>{dead=true;kill();clearInterval(timer);document.querySelectorAll('.ch-ghost').forEach(e=>e.remove())};
+  load().then(()=>{if(!dead)online?startOnline():setup()},()=>{if(!dead)root.replaceChildren(h('div.box',null,"Couldn't load chess. Check your internet.",h('a.ghost',{href:'#game/chess'},'Back')))});
+  return ()=>{dead=true;kill();clearInterval(timer);clearInterval(poll);if(channel)net.sb.removeChannel(channel);document.querySelectorAll('.ch-ghost').forEach(e=>e.remove())};
 }
 window.IbiChess={mount};
 })();
