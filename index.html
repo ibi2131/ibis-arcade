@@ -82,6 +82,25 @@ a.row:hover,a.row.on{background:var(--card)}
 .rank{background:var(--card);margin-bottom:8px}
 .rank i{width:24px;font:700 1.1rem var(--disp);font-style:normal;text-align:center}
 .box{background:var(--card);border-radius:18px;padding:16px;display:grid;gap:12px;margin-top:14px}
+.av svg{width:100%;height:100%}
+.pcard{background:var(--card);border:2px solid;border-radius:22px;overflow:hidden}
+.banner{height:92px}
+.pbody{padding:0 18px 18px;display:grid;gap:4px;justify-items:start;overflow-wrap:anywhere}
+.pbody>.av{width:78px;height:78px;margin-top:-40px;border-radius:24px;font-size:2rem;box-shadow:0 0 0 5px var(--card)}
+.pbody>.av:not([style*="rgb(255, 255, 255"]){background-color:var(--rail)}
+.pbody>.av svg{background:var(--rail);border-radius:24px}
+.pbody p{margin:8px 0}
+.pet{display:flex;align-items:center;gap:12px;background:var(--rail);border-radius:16px;padding:10px 16px 10px 10px;margin:8px 0}
+.hop{width:70px;animation:hop 1.8s ease-in-out infinite}.hop svg{width:100%;display:block}
+@keyframes hop{0%,70%,100%{transform:none}78%{transform:scale(1.08,.9)}88%{transform:translateY(-9px) scale(.95,1.06)}}
+.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px}
+.pick{height:60px;display:grid;place-items:center;background:var(--rail);border:2px solid transparent;border-radius:14px}
+.lock{font-size:10px;font-weight:700}.pick:has(.lock) svg{width:34px;height:36px}.pick{align-content:center}.pick:has(.lock) .swatch{width:28px;height:28px}
+.pick.on{border-color:var(--a)}.pick svg{width:44px;height:48px}
+.swatch{width:36px;height:36px;border-radius:50%}
+dialog{width:min(360px,92vw);max-height:90vh;padding:0;border:0;background:none;color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+dialog[open]{display:grid;gap:10px;animation:morph .45s var(--spring)}
 @media (min-width:760px){
  #app{grid-template-rows:minmax(0,1fr);grid-template-columns:84px minmax(0,1fr)}
  nav{order:0;flex-direction:column;justify-content:flex-start;gap:8px;padding:12px 8px}
@@ -107,11 +126,12 @@ a.row:hover,a.row.on{background:var(--card)}
   <nav id="nav"></nav>
   <main id="view"></main>
 </div>
+<dialog id="modal"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const URL_='https://xvoutobyfokjcdztyjyz.supabase.co', KEY='sb_publishable_RAq__Gr-0Ount61-uStR3w_C3ffrRUo';
-let sb, me=null, people={}, friends=[], unread={}, channel=null, timers=[], nonce=0, filter='All', board='overall';
+let sb, me=null, people={}, friends=[], unread={}, channel=null, timers=[], nonce=0, filter='All', board='overall', owned=new Set();
 
 // h('div.row', {onclick}, child, 'text') - text always goes in as text, never as HTML
 function h(tag,props,...kids){const[t,...c]=tag.split('.'),e=document.createElement(t);if(c.length)e.className=c.join(' ');
@@ -122,7 +142,34 @@ const online=p=>p&&p.last_seen&&Date.now()-new Date(p.last_seen)<100000;
 function seen(p){if(online(p))return 'Online';if(!p||!p.last_seen)return 'Never been online';
   const m=Math.max(1,Math.round((Date.now()-new Date(p.last_seen))/60000));
   return 'Last seen '+(m<60?m+'m':m<1440?Math.round(m/60)+'h':Math.round(m/1440)+'d')+' ago'}
-function avatar(p,dot){const n=p?p.display_name:'?';const a=h('span.av'+(dot&&online(p)?'.online':''),null,n[0].toUpperCase());a.style.background=colour(n);return a}
+// original cartoon animals. keys are what gets saved in the database
+const ANIMALS={cat:['#ffb938','Cat'],bunny:['#ffc2d6','Bunny'],fox:['#ff8a4c','Fox'],bear:['#c99a6b','Bear'],panda:['#f4f4f6','Panda'],frog:['#6fdc8c','Frog'],penguin:['#56618f','Penguin'],dragon:['#8f83ff','Dragon']};
+const THEMES={violet:['#6c5cff','#c66bff'],sunset:['#ff7a59','#ff5fa2'],ocean:['#1fb6ff','#3b5bff'],mint:['#2fd19a','#1f9fb0'],candy:['#ff8fc7','#ffd36b'],night:['#3a3f63','#14152a']};
+const has=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k);
+function head(k){const c=ANIMALS[k][0],dark=k==='panda'?'#23232b':c,ring=(x,y,r,f)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
+  const ears={cat:`<path d="M12 30L14 7l17 13zM52 30L50 7 33 20z" fill="${c}"/>`,fox:`<path d="M9 30L11 4l21 17zM55 30L53 4 32 21z" fill="${c}"/>`,
+    bunny:`<ellipse cx="23" cy="15" rx="7" ry="15" fill="${c}"/><ellipse cx="41" cy="15" rx="7" ry="15" fill="${c}"/>`,
+    bear:ring(15,19,9,c)+ring(49,19,9,c),panda:ring(15,19,9,dark)+ring(49,19,9,dark),frog:ring(20,21,10,c)+ring(44,21,10,c),penguin:'',
+    dragon:'<path d="M17 24L12 6l16 12zM47 24L52 6 36 18z" fill="#ffd36b"/>'}[k];
+  const patch={panda:ring(23,35,7,dark)+ring(41,35,7,dark),penguin:'<ellipse cx="32" cy="42" rx="18" ry="16" fill="#fff"/>',fox:'<ellipse cx="32" cy="47" rx="17" ry="10" fill="#fff"/>'}[k]||'';
+  const eye=x=>ring(x,35,4,k==='panda'?'#fff':'#17181d')+ring(x,35,k==='panda'?2.4:0,'#17181d')+ring(x+1.4,33.600,1.300,'#fff');
+  const mouth=k==='penguin'?'<path d="M26 42h12l-6 7z" fill="#ffb938"/>':'<path d="M30 42h4l-2 2.5zM32 44.500q-2 4-6 2M32 44.500q2 4 6 2" stroke="#17181d" stroke-width="1.600" fill="#17181d" fill-opacity=".9"/>';
+  return ears+ring(32,37,22,c)+patch+eye(23)+eye(41)+ring(17,44,3.500,'#ff6f9166')+ring(47,44,3.500,'#ff6f9166')+mouth}
+const art=k=>`<svg viewBox="0 0 64 64" aria-hidden="true">${head(k)}</svg>`;
+const petArt=k=>{const c=ANIMALS[k][0];return `<svg viewBox="0 0 80 88" aria-hidden="true"><path d="M58 70q20-2 14-24" stroke="${c}" stroke-width="8" fill="none" stroke-linecap="round"/><ellipse cx="40" cy="66" rx="21" ry="18" fill="${c}"/><ellipse cx="40" cy="70" rx="12" ry="11" fill="#fff" opacity=".8"/><ellipse cx="28" cy="83" rx="10" ry="5" fill="${c}"/><ellipse cx="52" cy="83" rx="10" ry="5" fill="${c}"/><g transform="translate(8 0)">${head(k)}</g></svg>`};
+const picture=(cls,svg)=>{const e=h(cls);e.innerHTML=svg;return e};
+function avatar(p,dot){const n=p?p.display_name:'?',on=dot&&online(p)?'.online':'';
+  if(p&&has(ANIMALS,p.avatar_url)){const a=picture('span.av'+on,art(p.avatar_url));a.style.background='#ffffff14';return a}
+  const a=h('span.av'+on,null,n[0].toUpperCase());a.style.background=colour(n);return a}
+function card(p){const[t1,t2]=THEMES[has(THEMES,p.theme)?p.theme:'violet'];
+  const banner=h('div.banner');banner.style.background=`linear-gradient(120deg,${t1},${t2})`;
+  const c=h('div.pcard',null,banner,h('div.pbody',null,avatar(p,true),h('h2',null,p.display_name),h('div.mute',null,'@'+p.username+(p.role==='admin'?' · admin':'')),
+    h('div.mute',null,seen(p)),p.bio?h('p',null,p.bio):'',
+    has(ANIMALS,p.pet)?h('div.pet',null,picture('span.hop',petArt(p.pet)),h('div',null,h('b',null,p.pet_name||ANIMALS[p.pet][1]),h('div.mute',null,'Pet '+ANIMALS[p.pet][1].toLowerCase()))):'',
+    p.created_at?h('small.mute',null,'Joined '+new Date(p.created_at).toLocaleDateString([], {month:'long',year:'numeric'})):''));
+  c.style.borderColor=t1;return c}
+function viewProfile(id){const p=people[id];if(!p)return;const d=$('modal');
+  d.replaceChildren(card(p),h('button.ghost',{onclick:()=>d.close()},'Close'));d.showModal()}
 
 const GAMES=[['Chess','Board'],['Checkers','Board'],['Connect Four','Board'],['Tic Tac Toe','Board'],['Battleship','Board'],['Othello','Board'],['Gomoku','Board'],['Backgammon','Board'],['Ludo','Board'],
 ['Snake Arena','Arcade'],['Cell Arena','Arcade'],['Tank Duel','Arcade'],['Air Hockey','Arcade'],['Platform Fighter','Arcade'],['Bomb Arena','Arcade'],['Racing Duel','Arcade'],['Mini Golf','Arcade'],['8 Ball Pool','Arcade'],
@@ -137,9 +184,10 @@ for(const[k,[label,d]] of Object.entries(ICONS)){const a=h('a',{href:'#'+k,id:'n
 const check=r=>{if(r.error)throw r.error;return r.data};
 async function loadData(){
   const [p,f,u]=await Promise.all([
-    sb.from('profiles').select('id,username,display_name,bio,role,status,last_seen'),
+    sb.from('profiles').select('*'),
     sb.from('friendships').select('id,requester,addressee,status'),
     sb.from('messages').select('sender').eq('recipient',me.id).is('read_at',null)]);
+  const inv=await sb.from('inventory').select('item');owned=new Set((inv.data||[]).map(x=>x.item));
   people=Object.fromEntries(check(p).map(x=>[x.id,x]));friends=check(f);
   unread={};for(const m of check(u))unread[m.sender]=(unread[m.sender]||0)+1;
   me=people[me.id]||me}
@@ -152,9 +200,8 @@ function fillSide(){const box=$('list');if(!box)return;const cur=location.hash;
   const incoming=friends.filter(f=>f.status==='pending'&&f.addressee===me.id&&other(f));
   const outgoing=friends.filter(f=>f.status==='pending'&&f.requester===me.id&&other(f));
   const mates=friends.filter(f=>f.status==='accepted'&&other(f)).sort((a,b)=>online(other(b))-online(other(a)));
-  const lounge=h('a.row'+(cur==='#chat/lounge'?'.on':''),{href:'#chat/lounge'},h('span.av',{style:'background:var(--a);color:#fff'},'#'),h('span.grow',null,h('b',null,'family-lounge'),h('small',null,'Everyone')));
-  const person=(f,extra,sub)=>{const p=other(f);return h('div.row',null,avatar(p,true),h('span.grow',null,h('b',null,p.display_name),h('small',null,sub||'@'+p.username)),...extra)};
-  box.replaceChildren(lounge,
+  const person=(f,extra,sub)=>{const p=other(f);return h('div.row',null,h('button',{onclick:()=>viewProfile(p.id),ariaLabel:'View profile'},avatar(p,true)),h('span.grow',null,h('b',null,p.display_name),h('small',null,sub||'@'+p.username)),...extra)};
+  box.replaceChildren(
     incoming.length?h('h3',null,'Friend requests'):'',
     ...incoming.map(f=>person(f,[h('button.ghost',{onclick:()=>act(sb.from('friendships').update({status:'accepted'}).eq('id',f.id))},'Accept'),
       h('button.ghost.bad',{onclick:()=>act(sb.from('friendships').delete().eq('id',f.id)),ariaLabel:'Decline'},'✕')])),
@@ -174,35 +221,35 @@ async function addFriend(e){e.preventDefault();const name=$('fname').value.trim(
 
 async function fillChat(){const box=$('msgs');if(!box)return;const id=box.dataset.chat,mine=nonce;
   let q=sb.from('messages').select('id,sender,recipient,body,created_at').order('id',{ascending:false}).limit(100);
-  q=id==='lounge'?q.is('recipient',null):q.or(`and(sender.eq.${me.id},recipient.eq.${id}),and(sender.eq.${id},recipient.eq.${me.id})`);
+  q=q.or(`and(sender.eq.${me.id},recipient.eq.${id}),and(sender.eq.${id},recipient.eq.${me.id})`);
   let rows;try{rows=check(await q).reverse()}catch{if(mine===nonce)say('chaterr',"Couldn't load messages. Retrying.");return}
-  if(mine!==nonce)return;say('chatstatus',id==='lounge'?'Everyone':seen(people[id]));
+  if(mine!==nonce)return;say('chatstatus',seen(people[id]));
   const last=rows.length?String(rows.at(-1).id):'none';
   if(box.dataset.last!==last){const stick=!box.dataset.last||box.scrollHeight-box.scrollTop-box.clientHeight<80;box.dataset.last=last;
-    box.replaceChildren(...(rows.length?rows.map(m=>{const p=people[m.sender];return h('div.msg',null,avatar(p),h('div.grow',null,h('b',null,p?p.display_name:'Someone'),
+    box.replaceChildren(...(rows.length?rows.map(m=>{const p=people[m.sender];return h('div.msg',null,h('button',{onclick:()=>viewProfile(m.sender),ariaLabel:'View profile'},avatar(p)),h('div.grow',null,h('b',null,p?p.display_name:'Someone'),
       h('small',null,new Date(m.created_at).toLocaleString([], {day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})),h('p',null,m.body)))}):[h('div.mute',null,'No messages yet. Say something.')]));
     if(stick)box.scrollTop=box.scrollHeight}
-  if(id!=='lounge'&&unread[id]&&!document.hidden){await sb.rpc('mark_read',{other:id});delete unread[id];badges();fillSide()}}
+  if(unread[id]&&!document.hidden){await sb.rpc('mark_read',{other:id});delete unread[id];badges();fillSide()}}
 
 function chatsView(id){
   const side=h('aside.side',null,h('h2',null,"Ibi's Arcade"),
     h('form.addf',{onsubmit:addFriend},h('input',{id:'fname',placeholder:'Add friend by username',autocapitalize:'none',ariaLabel:'Friend username'}),h('button.ghost',null,'Add')),
     h('div.bad',{id:'frienderr'}),h('div',{id:'list'}));
   let main;const p=people[id];
-  if(id&&(id==='lounge'||p)){
-    const canSend=id==='lounge'||friends.some(f=>f.status==='accepted'&&other(f)?.id===id);
+  if(p){
+    const canSend=friends.some(f=>f.status==='accepted'&&other(f)?.id===id);
     const input=h('input',{placeholder:'Message',maxLength:1000,disabled:!canSend,ariaLabel:'Message',autocomplete:'off'}),btn=h('button.btn',{disabled:!canSend},'Send');
     main=h('section.chat',null,h('header.top',null,h('a.ghost',{href:'#home',id:'back',ariaLabel:'Back'},'←'),
-      h('div.grow',null,h('b',null,id==='lounge'?'# family-lounge':p.display_name),h('small',{id:'chatstatus'})),
-      id!=='lounge'&&canSend?h('button.ghost.bad',{onclick:e=>{const b=e.currentTarget;if(b.textContent!=='Sure?'){b.textContent='Sure?';return}
+      h('button.row.grow',{onclick:()=>viewProfile(id),ariaLabel:'View profile'},avatar(p),h('span.grow',null,h('b',null,p.display_name),h('small',{id:'chatstatus'}))),
+      canSend?h('button.ghost.bad',{onclick:e=>{const b=e.currentTarget;if(b.textContent!=='Sure?'){b.textContent='Sure?';return}
         const f=friends.find(f=>other(f)?.id===id);act(sb.from('friendships').delete().eq('id',f.id)).then(()=>location.hash='home')}},'Unfriend'):''),
       h('div',{id:'msgs'}),h('div.bad',{id:'chaterr',role:'alert'},canSend?'':"You're not friends, so you can't message them."),
       h('form.send',{onsubmit:async e=>{e.preventDefault();const text=input.value.trim();if(!text)return;btn.disabled=true;say('chaterr','');
-        const{error}=await sb.from('messages').insert({recipient:id==='lounge'?null:id,body:text});btn.disabled=false;
+        const{error}=await sb.from('messages').insert({recipient:id,body:text});btn.disabled=false;
         if(error)return say('chaterr',"Message didn't send. Try again.");input.value='';fillChat()}},input,btn));
     main.querySelector('#msgs').dataset.chat=id}
   else main=h('section.chat',null,h('div.page.mute',null,'Pick a chat.'));
-  $('view').className=id?'has-chat':'no-chat';$('view').replaceChildren(side,main);fillSide();fillChat()}
+  $('view').className=p?'has-chat':'no-chat';$('view').replaceChildren(side,main);fillSide();fillChat()}
 
 // ---------- games ----------
 const page=(...kids)=>{$('view').className='';$('view').replaceChildren(h('div.page',null,h('div.wrap',null,...kids)))};
@@ -228,19 +275,41 @@ async function ranksView(){const mine=nonce,list=h('div',null,h('div.mute',null,
     [h('div.box.mute',null,'No ranked matches yet. Rankings fill in once games are playable.')]))}
 
 // ---------- me ----------
-function meView(){const name=h('input',{value:me.display_name,maxLength:30}),bio=h('input',{value:me.bio||'',maxLength:160}),pw=h('input',{type:'password',autocomplete:'new-password'});
-  const m1=h('div',{role:'status'}),m2=h('div',{role:'status'});
-  page(h('h2',null,me.display_name),h('div.mute',null,'@'+me.username+(me.role==='admin'?' · admin':'')),
-    h('form.box',{onsubmit:async e=>{e.preventDefault();const n=name.value.trim();if(!n)return m1.textContent='Name cannot be empty.';
-      const{error}=await sb.from('profiles').update({display_name:n,bio:bio.value.trim()}).eq('id',me.id);m1.textContent=error?"Couldn't save.":'Saved.';if(!error)loadData().catch(()=>{})}},
-      h('label',null,'Display name',name),h('label',null,'Bio',bio),m1,h('button.btn',null,'Save')),
+function meView(){
+  const draft={...me,theme:has(THEMES,me.theme)?me.theme:'violet'};
+  const preview=h('div'),shop=h('div.box'),painters=[];
+  const admin=me.role==='admin';
+  const price=(f,k)=>f==='pet'&&k?500:f==='theme'&&k!=='violet'?300:0;
+  const locked=(f,k)=>!admin&&price(f,k)>0&&!owned.has(f+':'+k);
+  const wanted=()=>['theme','pet'].filter(f=>locked(f,draft[f]));
+  const draw=()=>{preview.replaceChildren(card(draft));
+    shop.replaceChildren(h('b',null,admin?'🪙 Unlimited coins':'🪙 '+(me.coins||0)+' coins'),
+      h('div.mute',null,admin?'Everything is unlocked for you.':'Pets cost 500, themes 300. Tap a locked one to try it on. Coins start dropping when games go live.'),
+      ...wanted().map(f=>{const k=draft[f],cost=price(f,k),name=f==='pet'?ANIMALS[k][1]+' pet':k+' theme';
+        return h('button.btn',{type:'button',disabled:(me.coins||0)<cost,onclick:async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to buy';return}
+          b.disabled=true;const{error}=await sb.rpc('buy',{wanted:f+':'+k});if(error){b.textContent="Couldn't buy. Try again.";b.disabled=false;return}
+          await loadData().catch(()=>{});owned.add(f+':'+k);painters.forEach(p=>p());draw()}},`Buy ${name} · ${cost}`)}))};
+  const pick=(field,items)=>{const box=h('div.picks');const paint=()=>box.replaceChildren(...items.map(([key,label,node])=>h('button.pick'+(draft[field]===key?'.on':''),{type:'button',ariaLabel:label+(locked(field,key)?', locked, '+price(field,key)+' coins':''),ariaPressed:String(draft[field]===key),onclick:()=>{draft[field]=key;paint();draw()}},node(),locked(field,key)?h('small.lock',null,'🔒'+price(field,key)):'')));painters.push(paint);paint();return box};
+  const none=()=>h('span.mute',null,'None');
+  const avatars=pick('avatar_url',[[null,'Letter',()=>h('span.mute',null,'Aa')],...Object.keys(ANIMALS).map(k=>[k,ANIMALS[k][1],()=>picture('span',art(k))])]);
+  const themes=pick('theme',Object.entries(THEMES).map(([k,[a,b]])=>[k,k,()=>{const s=h('span.swatch');s.style.background=`linear-gradient(135deg,${a},${b})`;return s}]));
+  const pets=pick('pet',[[null,'No pet',none],...Object.keys(ANIMALS).map(k=>[k,ANIMALS[k][1],()=>picture('span',petArt(k))])]);
+  const field=(key,max)=>h('input',{value:draft[key]||'',maxLength:max,oninput:e=>{draft[key]=e.target.value;draw()}});
+  const pw=h('input',{type:'password',autocomplete:'new-password'}),m1=h('div',{role:'status'}),m2=h('div',{role:'status'});draw();
+  page(preview,shop,
+    h('form.box',{onsubmit:async e=>{e.preventDefault();const n=draft.display_name.trim();if(!n)return m1.textContent='Name cannot be empty.';
+      if(wanted().length)return m1.textContent='Buy the locked item first, or pick another.';
+      const{error}=await sb.from('profiles').update({display_name:n,bio:(draft.bio||'').trim(),avatar_url:draft.avatar_url,theme:draft.theme,pet:draft.pet,pet_name:(draft.pet_name||'').trim()||null}).eq('id',me.id);
+      m1.textContent=error?"Couldn't save. Has the profiles script been run in Supabase?":'Saved.';if(!error)loadData().catch(()=>{})}},
+      h('h3',null,'Profile picture'),avatars,h('h3',null,'Theme'),themes,h('h3',null,'Pet'),pets,h('label',null,'Pet name',field('pet_name',16)),
+      h('label',null,'Display name',field('display_name',30)),h('label',null,'Bio',field('bio',160)),m1,h('button.btn',null,'Save profile')),
     h('form.box',{onsubmit:async e=>{e.preventDefault();if(pw.value.length<8)return m2.textContent='Use at least 8 characters.';
       const{error}=await sb.auth.updateUser({password:pw.value});m2.textContent=error?"Couldn't change it: "+error.message:'Password changed.';if(!error)pw.value=''}},
       h('label',null,'New password',pw),m2,h('button.btn',null,'Change password')),
     h('button.ghost.bad',{style:'margin-top:16px',onclick:()=>sb.auth.signOut({scope:'local'})},'Log out'))}
 
 // ---------- routing and session ----------
-function route(){if(!me||$('app').hidden)return;nonce++;const[tab,arg]=location.hash.slice(1).split('/');
+function route(){if(!me||$('app').hidden)return;nonce++;$('modal').close();const[tab,arg]=location.hash.slice(1).split('/');
   const nav={games:'games',game:'games',ranks:'ranks',me:'me'}[tab]||'home';
   for(const a of $('nav').children)a.classList.toggle('on',a.id==='nav-'+nav);
   if(tab==='games')gamesView();else if(tab==='game')gameView(arg);else if(tab==='ranks')ranksView();else if(tab==='me')meView();else chatsView(tab==='chat'?arg:null);badges()}
@@ -260,8 +329,8 @@ async function start(user){
   timers.forEach(clearInterval);timers=[setInterval(beat,45000),setInterval(refresh,8000)];
   channel=sb.channel('social').on('postgres_changes',{event:'*',schema:'public',table:'messages'},()=>setTimeout(refresh,100))
     .on('postgres_changes',{event:'*',schema:'public',table:'friendships'},()=>setTimeout(refresh,100)).subscribe()}
-function stop(){me=null;nonce++;timers.forEach(clearInterval);if(channel){sb.removeChannel(channel);channel=null}
-  people={};friends=[];unread={};$('view').replaceChildren();$('app').hidden=true;$('start').hidden=false;$('form').hidden=true;$('open').hidden=false;$('pass').value='';history.replaceState(null,'',location.pathname)}
+function stop(){$('modal').close();me=null;nonce++;timers.forEach(clearInterval);if(channel){sb.removeChannel(channel);channel=null}
+  people={};friends=[];unread={};owned=new Set();$('view').replaceChildren();$('app').hidden=true;$('start').hidden=false;$('form').hidden=true;$('open').hidden=false;$('pass').value='';history.replaceState(null,'',location.pathname)}
 
 let n=0;["Ibi's","Arcade"].forEach(word=>{const w=h('span.w',{ariaHidden:'true'});for(const ch of word){const s=h('span.l',null,ch);s.style.setProperty('--i',n++);w.append(s)}$('title').append(w)});
 function showForm(msg){$('form').hidden=false;$('open').hidden=true;$('err').textContent=msg||''}
