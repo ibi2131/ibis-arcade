@@ -156,7 +156,7 @@ dialog[open]{display:grid;gap:10px;animation:morph .45s var(--spring)}
 </div>
 <dialog id="modal"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
-<script src="chess-game.js?v=2"></script>
+<script src="chess-game.js?v=3"></script>
 <script>
 const $=id=>document.getElementById(id);
 const URL_='https://xvoutobyfokjcdztyjyz.supabase.co', KEY='sb_publishable_RAq__Gr-0Ount61-uStR3w_C3ffrRUo';
@@ -269,12 +269,14 @@ async function fillChat(){const box=$('msgs');if(!box)return;const id=box.datase
   const last=rows.length?String(rows.at(-1).id):'none';
   if(box.dataset.last!==last){const stick=!box.dataset.last||box.scrollHeight-box.scrollTop-box.clientHeight<80;box.dataset.last=last;
     box.replaceChildren(...(rows.length?rows.map(m=>{const p=people[m.sender];return h('div.msg',null,h('button',{onclick:()=>viewProfile(m.sender),ariaLabel:'View profile'},avatar(p)),h('div.grow',null,h('b',null,p?p.display_name:'Someone'),
-      h('small',null,new Date(m.created_at).toLocaleString([], {day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})),h('p',null,m.body)))}):[h('div.mute',null,'No messages yet. Say something.')]));
+      h('small',null,new Date(m.created_at).toLocaleString([], {day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})),h('p',null,m.body),invite(m.body)))}):[h('div.mute',null,'No messages yet. Say something.')]));
     if(stick)box.scrollTop=box.scrollHeight}
   if(document.hidden)return;
   if(!isGroup&&unread[id]){await sb.rpc('mark_read',{other:id});delete unread[id];badges();fillSide()}
   if(isGroup&&gunread[id]){await sb.rpc('read_group',{gid:id});delete gunread[id];badges();fillSide()}}
 
+// a chess invite message gets a join button
+const invite=body=>{const c=/^♟ .*Room code: ([A-Z0-9]{5})$/.exec(body);return c?h('a.ghost',{href:'#game/chess/online/join-'+c[1],style:'display:inline-block;margin-top:6px'},'Join game'):null};
 const groupIcon=g=>{const a=h('span.av',null,g.name[0].toUpperCase());a.style.background=colour(g.name);return a};
 const friendList=()=>friends.filter(f=>f.status==='accepted'&&other(f)).map(other);
 function sheet(...kids){const d=$('modal');d.replaceChildren(h('div.box.sheet',null,...kids),h('button.ghost',{onclick:()=>d.close()},'Close'));d.showModal()}
@@ -320,14 +322,14 @@ function gamesView(){const tile=([n,c])=>{const i=h('span.av',null,n[0]);i.style
     h('div.chips',null,['All','Board','Arcade','Party'].map(c=>h('button'+(c===filter?'.on':''),{onclick:()=>{filter=c;gamesView()}},c))),
     h('div.grid',null,GAMES.filter(g=>filter==='All'||g[1]===filter).map(tile)))}
 let leaveGame=null;
-function gameView(s,sub){const g=GAMES.find(g=>slug(g[0])===s);if(!g)return gamesView();
-  if(s==='chess'&&(sub==='bots'||sub==='local')){
+function gameView(s,sub,room){const g=GAMES.find(g=>slug(g[0])===s);if(!g)return gamesView();
+  if(s==='chess'&&(sub==='bots'||sub==='local'||sub==='online')){
     if(!window.IbiChess)return page(h('a.ghost',{href:'#game/chess'},'← Chess'),h('div.box',null,'Chess file is missing. Upload chess-game.js next to index.html.'));
-    const root=h('div');page(root);leaveGame=window.IbiChess.mount(root,sub==='bots'?'bot':'local');return}
+    const root=h('div');page(root);leaveGame=window.IbiChess.mount(root,sub==='bots'?'bot':sub,{sb,room,me:me.id,people:()=>people,friends:friendList});return}
   const mode=(t,d,link)=>link?h('a.mode',{href:link},h('b',null,t),h('div.mute',null,d)):h('button.mode',{disabled:true},h('b',null,t),h('div.mute',null,d+' · not built yet'));
   const chess=s==='chess';
   page(h('a.ghost',{href:'#games'},'← Games'),h('h2',{style:'margin-top:16px'},g[0]),h('div.mute',null,g[1]),
-    h('div.modes',null,mode('Online','Room codes and friends'),mode('Bots','Play the computer',chess&&'#game/chess/bots'),mode('Same screen','Two players, one phone',chess&&'#game/chess/local')))}
+    h('div.modes',null,mode('Online','Room codes and friends',chess&&'#game/chess/online'),mode('Bots','Play the computer',chess&&'#game/chess/bots'),mode('Same screen','Two players, one phone',chess&&'#game/chess/local')))}
 
 // ---------- leaderboards ----------
 async function ranksView(){const mine=nonce,list=h('div',null,h('div.mute',null,'Loading...'));
@@ -351,7 +353,7 @@ function meView(){
   const wanted=()=>['theme','pet'].filter(f=>locked(f,draft[f]));
   const draw=()=>{preview.replaceChildren(card(draft));
     shop.replaceChildren(h('b',null,admin?'🪙 Unlimited coins':'🪙 '+(me.coins||0)+' coins'),
-      h('div.mute',null,admin?'Everything is unlocked for you.':'Pets cost 500, themes 300. Tap a locked one to try it on. Coins start dropping when games go live.'),
+      h('div.mute',null,admin?'Everything is unlocked for you.':'Pets cost 500, themes 300. Tap a locked one to try it on. Win an online chess game to earn 35.'),
       ...wanted().map(f=>{const k=draft[f],cost=price(f,k),name=f==='pet'?ANIMALS[k][1]+' pet':k+' theme';
         return h('button.btn',{type:'button',disabled:(me.coins||0)<cost,onclick:async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to buy';return}
           b.disabled=true;const{error}=await sb.rpc('buy',{wanted:f+':'+k});if(error){b.textContent="Couldn't buy. Try again.";b.disabled=false;return}
@@ -378,11 +380,11 @@ function meView(){
     h('button.ghost.bad',{style:'margin-top:16px',onclick:()=>sb.auth.signOut({scope:'local'})},'Log out'))}
 
 // ---------- routing and session ----------
-function route(){if(!me||$('app').hidden)return;nonce++;$('modal').close();const[tab,arg,sub]=location.hash.slice(1).split('/');
+function route(){if(!me||$('app').hidden)return;nonce++;$('modal').close();const[tab,arg,sub,extra]=location.hash.slice(1).split('/');
   if(leaveGame){leaveGame();leaveGame=null}
   const nav={games:'games',game:'games',ranks:'ranks',me:'me'}[tab]||'home';
   for(const a of $('nav').children)a.classList.toggle('on',a.id==='nav-'+nav);
-  if(tab==='games')gamesView();else if(tab==='game')gameView(arg,sub);else if(tab==='ranks')ranksView();else if(tab==='me')meView();else chatsView(tab==='chat'||tab==='group'?arg:null,tab==='group');badges()}
+  if(tab==='games')gamesView();else if(tab==='game')gameView(arg,sub,extra);else if(tab==='ranks')ranksView();else if(tab==='me')meView();else chatsView(tab==='chat'||tab==='group'?arg:null,tab==='group');badges()}
 addEventListener('hashchange',route);
 let busy=false;
 async function refresh(){if(!me||busy||$('app').hidden)return;busy=true;
