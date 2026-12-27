@@ -177,6 +177,7 @@ dialog[open]{display:grid;gap:10px;align-content:start;animation:morph .45s var(
 <script src="uno-rules.js?v=1"></script>
 <script src="uno-game.js?v=2"></script>
 <script src="grid-game.js?v=1"></script>
+<script src="scribble-game.js?v=1"></script>
 <script src="emotes.js?v=1"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -269,7 +270,7 @@ function adminBox(p){
 
 const GAMES=[['Chess','Board'],['Checkers','Board'],['Connect Four','Board'],['Tic Tac Toe','Board'],['Battleship','Board'],['Othello','Board'],['Gomoku','Board'],['Backgammon','Board'],['Ludo','Board'],
 ['Snake Arena','Arcade'],['Cell Arena','Arcade'],['Tank Duel','Arcade'],['Air Hockey','Arcade'],['Platform Fighter','Arcade'],['Bomb Arena','Arcade'],['Racing Duel','Arcade'],['Mini Golf','Arcade'],['8 Ball Pool','Arcade'],
-['UNO','Party'],['Crazy Eights','Party'],['Word Duel','Party'],['Memory Match','Party'],['Reaction Duel','Party'],['Geo Guess','Party'],['Math Duel','Party']];
+['UNO','Party'],['Scribble','Party'],['Crazy Eights','Party'],['Word Duel','Party'],['Memory Match','Party'],['Reaction Duel','Party'],['Geo Guess','Party'],['Math Duel','Party']];
 const slug=n=>n.toLowerCase().replace(/ /g,'-');
 // one drawn icon per game: [top colour, bottom colour, art on a 48x48 box]
 const GICON=(()=>{
@@ -303,6 +304,7 @@ return{
 'word-duel':['#6fcf7f','#2b7a4b',[['W','#2fc46f'],['O','#ffc21f'],['R','#fff'],['D','#fff']].map(([ch,f],i)=>{const x=8+(i%2)*17,y=8+(i>>1)*17;return r(x,y,15,15,f,4)+t(x+7.5,y+11.5,ch,11)}).join('')],
 'memory-match':['#7aa2ff','#3b3fb5',r(8,12,15,22,'#fff',4,'transform="rotate(-8 15 23)"')+p('M15.500 18l2 4 4.500.500-3.500 3 1 4.500-4-2.500-4 2.500 1-4.500-3.500-3 4.500-.500z','#ff5d6c')+r(26,14,15,22,'#ffffff55',4,'transform="rotate(8 33 25)" stroke="#fff" stroke-width="2"')+t(33.5,30,'?',13,'#fff')],
 'reaction-duel':['#ffd24a','#e07a00',p('M27 4L11 28h11l-3 16 18-25H25z','#fff','stroke="#8a4b00" stroke-width="1.5" stroke-linejoin="round"')],
+'scribble':['#ffb347','#e8567a',r(9,9,30,26,'#fff',5)+l('M14 28q4-12 9-6t9-8','#2f7cf0',3)+'<g transform="rotate(45 33 30)"><rect x="29" y="16" width="8" height="22" rx="2" fill="#ffd23f" stroke="#1d1b26" stroke-width="1.5"/><path d="M29 38h8l-4 7z" fill="#f4c7a1" stroke="#1d1b26" stroke-width="1.5"/></g>'],
 'geo-guess':['#4fd0e0','#16688a',c(22,25,15)+p('M11 18q7-6 13-3l-2 5-6 1-1 6-6-2zM24 27l8-1 3 5-6 7-4-4z','#3fae62')+p('M36 4a7 7 0 0 0-7 7c0 5 7 12 7 12s7-7 7-12a7 7 0 0 0-7-7z','#ff4d5e','stroke="#fff" stroke-width="1.5"')+c(36,11,2.4)],
 'math-duel':['#a78bfa','#5b30c9',[['+',8,8],['−',25,8],['×',8,25],['÷',25,25]].map(([s,x,y])=>r(x,y,15,15,'#fff',4)+t(x+7.5,y+13,s,17,'#5b30c9')).join('')]}})();
 function gameIcon(name){const[a,b,art]=GICON[slug(name)],e=h('span.gicon');e.innerHTML=`<svg viewBox="0 0 48 48" aria-hidden="true">${art}</svg>`;e.style.background=`linear-gradient(150deg,${a},${b})`;return e}
@@ -369,7 +371,7 @@ async function fillChat(){const box=$('msgs');if(!box)return;const id=box.datase
   if(isGroup&&gunread[id]){await sb.rpc('read_group',{gid:id});delete gunread[id];badges();fillSide()}}
 
 // a game invite message gets a join button
-const invite=body=>{const m=/^(♟|🎲|🃏|❌|🔴) .*Room code: ([A-Z0-9]{5})$/u.exec(body);return m?h('a.ghost',{href:`#game/${{'♟':'chess','🎲':'ludo','🃏':'uno','❌':'tic-tac-toe','🔴':'connect-four'}[m[1]]}/online/join-${m[2]}`,style:'display:inline-block;margin-top:6px'},'Join game'):null};
+const invite=body=>{const m=/^(♟|🎲|🃏|❌|🔴|🎨) .*Room code: ([A-Z0-9]{5})$/u.exec(body);return m?h('a.ghost',{href:`#game/${{'♟':'chess','🎲':'ludo','🃏':'uno','❌':'tic-tac-toe','🔴':'connect-four','🎨':'scribble'}[m[1]]}/online/join-${m[2]}`,style:'display:inline-block;margin-top:6px'},'Join game'):null};
 const groupIcon=g=>{const a=h('span.av',null,g.name[0].toUpperCase());a.style.background=colour(g.name);return a};
 const friendList=()=>friends.filter(f=>f.status==='accepted'&&other(f)).map(other);
 function sheet(...kids){const d=$('modal');d.replaceChildren(h('div.box.sheet',null,...kids),h('button.ghost',{onclick:()=>d.close()},'Close'));d.showModal()}
@@ -432,6 +434,9 @@ function gameView(s,sub,room){const g=GAMES.find(g=>slug(g[0])===s);if(!g)return
   const mode=(t,d,link)=>link?h('a.mode',{href:link},h('b',null,t),h('div.mute',null,d)):h('button.mode',{disabled:true},h('b',null,t),h('div.mute',null,d+' · not built yet'));
   const chess=s==='chess',ludo=s==='ludo',uno=s==='uno',grid=s==='tic-tac-toe'||s==='connect-four',ready=chess||ludo||uno||grid;
   const playing=sub==='bots'||sub==='local'||sub==='online';
+  if(s==='scribble'&&playing){
+    if(!window.IbiScribble)return page(h('a.ghost',{href:'#game/scribble'},'← Scribble'),h('div.box',null,'Game file is missing. Upload scribble-game.js next to index.html.'));
+    const root=h('div');page(root);leaveGame=withEmotes(window.IbiScribble.mount(root,sub,{sb,room,me:me.id,people:()=>people,friends:friendList}),sub,room);return}
   if(grid&&playing){
     if(!window.IbiGrid)return page(h('a.ghost',{href:'#game/'+s},'← '+g[0]),h('div.box',null,'Game file is missing. Upload grid-game.js next to index.html.'));
     const root=h('div');page(root);leaveGame=withEmotes(window.IbiGrid.mount(root,sub,{game:s,sb,room,me:me.id,people:()=>people,friends:friendList}),sub,room);return}
@@ -442,7 +447,7 @@ function gameView(s,sub,room){const g=GAMES.find(g=>slug(g[0])===s);if(!g)return
     if(!window.IbiUno||!window.IbiUnoRules)return page(h('a.ghost',{href:'#game/uno'},'← UNO'),h('div.box',null,'UNO files are missing. Upload uno-rules.js and uno-game.js next to index.html.'));
     const root=h('div');page(root);leaveGame=withEmotes(window.IbiUno.mount(root,sub,{sb,room,me:me.id,people:()=>people,friends:friendList,name:p=>nm(p,'span')}),sub,room);return}
   page(h('a.ghost',{href:'#games'},'← Games'),h('div',{style:'display:flex;gap:14px;align-items:center;margin-top:16px'},gameIcon(g[0]),h('div',null,h('h2',null,g[0]),h('div.mute',null,g[1]))),
-    h('div.modes',null,mode('Online','Room codes and friends',ready&&'#game/'+s+'/online'),mode('Bots','Play the computer',ready&&'#game/'+s+'/bots'),mode('Same screen',grid?'Two players, one phone':uno?'Up to six players, one phone':ludo?'Up to four players, one phone':'Two players, one phone',ready&&'#game/'+s+'/local')))}
+    h('div.modes',null,s==='scribble'?mode('Online','2 to 8 players, room codes and friends','#game/scribble/online'):[mode('Online','Room codes and friends',ready&&'#game/'+s+'/online'),mode('Bots','Play the computer',ready&&'#game/'+s+'/bots'),mode('Same screen',grid?'Two players, one phone':uno?'Up to six players, one phone':ludo?'Up to four players, one phone':'Two players, one phone',ready&&'#game/'+s+'/local')]))}
 
 // ---------- leaderboards ----------
 async function ranksView(){const mine=nonce,list=h('div',null,h('div.mute',null,'Loading...'));
