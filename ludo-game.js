@@ -107,6 +107,7 @@ function mount(root,mode,net){
     for(const c of ui.chips){const s=c.s;c.el.classList.toggle('gone',!g.seats[s]);if(!g.seats[s])continue;
       c.el.classList.toggle('on',g.winner===null&&g.turn===s);
       const id=online&&room.seats[s],p=id&&id!=='bot'&&net.people()[id];
+      if(p)c.el.dataset.uid=id;else delete c.el.dataset.uid;
       c.name.replaceChildren(p&&id!==net.me?net.name(p):label(s));
       c.info.textContent=NAME[s]+' · '+[0,1,2,3].filter(k=>view[s*4+k]===56).length+'/4 home'}}
   function idle(){ui.die.disabled=true;ui.die.classList.remove('go');ui.tokens.forEach(t=>t.classList.remove('go'))}
