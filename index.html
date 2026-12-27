@@ -171,11 +171,13 @@ dialog[open]{display:grid;gap:10px;align-content:start;animation:morph .45s var(
 <dialog id="modal"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
 <script src="cosmetics.js?v=1"></script>
-<script src="chess-game.js?v=3"></script>
+<script src="chess-game.js?v=4"></script>
 <script src="ludo-rules.js?v=1"></script>
-<script src="ludo-game.js?v=1"></script>
+<script src="ludo-game.js?v=2"></script>
 <script src="uno-rules.js?v=1"></script>
-<script src="uno-game.js?v=1"></script>
+<script src="uno-game.js?v=2"></script>
+<script src="grid-game.js?v=1"></script>
+<script src="emotes.js?v=1"></script>
 <script>
 const $=id=>document.getElementById(id);
 const URL_='https://xvoutobyfokjcdztyjyz.supabase.co', KEY='sb_publishable_RAq__Gr-0Ount61-uStR3w_C3ffrRUo';
@@ -219,6 +221,7 @@ function viewProfile(id){const p=people[id];if(!p)return;const d=$('modal');
   d.replaceChildren(card(p),me.role==='admin'&&p.id!==me.id?adminBox(p):'',h('button.ghost',{onclick:()=>d.close()},'Close'));if(!d.open)d.showModal()}
 
 function itemArt(kind,k){
+  if(kind==='emote')return window.IbiEmotes.icon(k,me.pet);
   if(kind==='pet')return picture('span.art',petArt(k));
   if(kind==='theme'){const x=h('span.swatch');x.style.background=`linear-gradient(135deg,${THEMES[k][1]},${THEMES[k][2]})`;return x}
   if(kind==='frame')return avatar({display_name:me.display_name,avatar_url:me.avatar_url,frame:k});
@@ -366,7 +369,7 @@ async function fillChat(){const box=$('msgs');if(!box)return;const id=box.datase
   if(isGroup&&gunread[id]){await sb.rpc('read_group',{gid:id});delete gunread[id];badges();fillSide()}}
 
 // a game invite message gets a join button
-const invite=body=>{const m=/^(♟|🎲|🃏) .*Room code: ([A-Z0-9]{5})$/u.exec(body);return m?h('a.ghost',{href:`#game/${{'♟':'chess','🎲':'ludo','🃏':'uno'}[m[1]]}/online/join-${m[2]}`,style:'display:inline-block;margin-top:6px'},'Join game'):null};
+const invite=body=>{const m=/^(♟|🎲|🃏|❌|🔴) .*Room code: ([A-Z0-9]{5})$/u.exec(body);return m?h('a.ghost',{href:`#game/${{'♟':'chess','🎲':'ludo','🃏':'uno','❌':'tic-tac-toe','🔴':'connect-four'}[m[1]]}/online/join-${m[2]}`,style:'display:inline-block;margin-top:6px'},'Join game'):null};
 const groupIcon=g=>{const a=h('span.av',null,g.name[0].toUpperCase());a.style.background=colour(g.name);return a};
 const friendList=()=>friends.filter(f=>f.status==='accepted'&&other(f)).map(other);
 function sheet(...kids){const d=$('modal');d.replaceChildren(h('div.box.sheet',null,...kids),h('button.ghost',{onclick:()=>d.close()},'Close'));d.showModal()}
@@ -415,20 +418,31 @@ function gamesView(){const tile=([n,c])=>{return h('a.tile',{href:'#game/'+slug(
     h('div.chips',null,['All','Board','Arcade','Party'].map(c=>h('button'+(c===filter?'.on':''),{onclick:()=>{filter=c;gamesView()}},c))),
     h('div.grid',null,GAMES.filter(g=>filter==='All'||g[1]===filter).map(tile)))}
 let leaveGame=null;
+// emotes sit on top of whatever game is open (not on one-phone games, or in lobbies)
+function withEmotes(leave,sub,room){
+  if(!window.IbiEmotes||!(sub==='bots'||(sub==='online'&&room&&!room.startsWith('join-'))))return leave;
+  const stopEmotes=window.IbiEmotes.mount({sb,me:me.id,room:sub==='online'?room:null,people:()=>people,owned,admin:me.role==='admin',
+    buy:async item=>{const{error}=await sb.rpc('buy',{wanted:item});if(!error)await loadData().catch(()=>{});return !error}});
+  $('view').classList.add('has-emotes');
+  return ()=>{stopEmotes();leave&&leave()}}
 function gameView(s,sub,room){const g=GAMES.find(g=>slug(g[0])===s);if(!g)return gamesView();
   if(s==='chess'&&(sub==='bots'||sub==='local'||sub==='online')){
     if(!window.IbiChess)return page(h('a.ghost',{href:'#game/chess'},'← Chess'),h('div.box',null,'Chess file is missing. Upload chess-game.js next to index.html.'));
-    const root=h('div');page(root);leaveGame=window.IbiChess.mount(root,sub==='bots'?'bot':sub,{sb,room,me:me.id,people:()=>people,friends:friendList});return}
+    const root=h('div');page(root);leaveGame=withEmotes(window.IbiChess.mount(root,sub==='bots'?'bot':sub,{sb,room,me:me.id,people:()=>people,friends:friendList}),sub,room);return}
   const mode=(t,d,link)=>link?h('a.mode',{href:link},h('b',null,t),h('div.mute',null,d)):h('button.mode',{disabled:true},h('b',null,t),h('div.mute',null,d+' · not built yet'));
-  const chess=s==='chess',ludo=s==='ludo',uno=s==='uno',ready=chess||ludo||uno;
+  const chess=s==='chess',ludo=s==='ludo',uno=s==='uno',grid=s==='tic-tac-toe'||s==='connect-four',ready=chess||ludo||uno||grid;
+  const playing=sub==='bots'||sub==='local'||sub==='online';
+  if(grid&&playing){
+    if(!window.IbiGrid)return page(h('a.ghost',{href:'#game/'+s},'← '+g[0]),h('div.box',null,'Game file is missing. Upload grid-game.js next to index.html.'));
+    const root=h('div');page(root);leaveGame=withEmotes(window.IbiGrid.mount(root,sub,{game:s,sb,room,me:me.id,people:()=>people,friends:friendList}),sub,room);return}
   if(ludo&&(sub==='bots'||sub==='local'||sub==='online')){
     if(!window.IbiLudo||!window.IbiLudoRules)return page(h('a.ghost',{href:'#game/ludo'},'← Ludo'),h('div.box',null,'Ludo files are missing. Upload ludo-rules.js and ludo-game.js next to index.html.'));
-    const root=h('div');page(root);leaveGame=window.IbiLudo.mount(root,sub,{sb,room,me:me.id,people:()=>people,friends:friendList,name:p=>nm(p,'span')});return}
+    const root=h('div');page(root);leaveGame=withEmotes(window.IbiLudo.mount(root,sub,{sb,room,me:me.id,people:()=>people,friends:friendList,name:p=>nm(p,'span')}),sub,room);return}
   if(uno&&(sub==='bots'||sub==='local'||sub==='online')){
     if(!window.IbiUno||!window.IbiUnoRules)return page(h('a.ghost',{href:'#game/uno'},'← UNO'),h('div.box',null,'UNO files are missing. Upload uno-rules.js and uno-game.js next to index.html.'));
-    const root=h('div');page(root);leaveGame=window.IbiUno.mount(root,sub,{sb,room,me:me.id,people:()=>people,friends:friendList,name:p=>nm(p,'span')});return}
+    const root=h('div');page(root);leaveGame=withEmotes(window.IbiUno.mount(root,sub,{sb,room,me:me.id,people:()=>people,friends:friendList,name:p=>nm(p,'span')}),sub,room);return}
   page(h('a.ghost',{href:'#games'},'← Games'),h('div',{style:'display:flex;gap:14px;align-items:center;margin-top:16px'},gameIcon(g[0]),h('div',null,h('h2',null,g[0]),h('div.mute',null,g[1]))),
-    h('div.modes',null,mode('Online','Room codes and friends',ready&&'#game/'+s+'/online'),mode('Bots','Play the computer',ready&&'#game/'+s+'/bots'),mode('Same screen',uno?'Up to six players, one phone':ludo?'Up to four players, one phone':'Two players, one phone',ready&&'#game/'+s+'/local')))}
+    h('div.modes',null,mode('Online','Room codes and friends',ready&&'#game/'+s+'/online'),mode('Bots','Play the computer',ready&&'#game/'+s+'/bots'),mode('Same screen',grid?'Two players, one phone':uno?'Up to six players, one phone':ludo?'Up to four players, one phone':'Two players, one phone',ready&&'#game/'+s+'/local')))}
 
 // ---------- leaderboards ----------
 async function ranksView(){const mine=nonce,list=h('div',null,h('div.mute',null,'Loading...'));
@@ -458,18 +472,19 @@ function meView(){
     let tiles;
     if(shopTab==='face')tiles=[null,...Object.keys(ANIMALS).filter(free)].map(k=>tile((draft.avatar_url||null)===k,k?ANIMALS[k][0]:'Letter','Free',
       avatar({display_name:draft.display_name||'?',avatar_url:k}),()=>{draft.avatar_url=k;draw()}));
-    else{const cat=KINDS[shopTab],field=cat.field,none=shopTab!=='theme';
+    else{const cat=KINDS[shopTab],field=cat.field,none=shopTab!=='theme'&&shopTab!=='emote';
       tiles=[...(none?[null]:[]),...Object.keys(cat.items)].map(k=>{const on=(draft[field]||null)===k,price=cost(shopTab,k);
         return tile(on,k?cat.name(k):shopTab==='board'?'Classic':'None',!k||!price?'Free':admin||owned.has(shopTab+':'+k)?'Owned':'🔒 '+price,
           k?itemArt(shopTab,k):h('span.mute',null,'—'),()=>{draft[field]=k;draw()})})}
     const buys=wanted().map(kind=>{const cat=KINDS[kind],k=draft[cat.field],price=cost(kind,k),short=price-(me.coins||0);
       return h('button.btn',{type:'button',disabled:short>0,onclick:async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to buy';return}
         b.disabled=true;const{error}=await sb.rpc('buy',{wanted:kind+':'+k});if(error){b.textContent="Couldn't buy. Try again.";return}
-        owned.add(kind+':'+k);const up=await sb.from('profiles').update({[cat.field]:k}).eq('id',me.id);await loadData().catch(()=>{});
+        owned.add(kind+':'+k);if(kind==='emote'){await loadData().catch(()=>{});note.textContent='Bought! Use it during a game 🎉';draft.emote=null;return draw()}
+        const up=await sb.from('profiles').update({[cat.field]:k}).eq('id',me.id);await loadData().catch(()=>{});
         note.textContent=up.error?'Bought! Tap Save to wear it.':'Bought and equipped 🎉';draw()}},
         short>0?`${cat.name(k)}: ${short} more coins needed`:`Buy ${cat.name(k)} · ${price}`)});
     shop.replaceChildren(h('div.wallet',null,h('span.mute',null,'Your coins'),h('b',null,admin?'🪙 ∞':'🪙 '+(me.coins||0))),
-      h('div.mute',null,admin?'Everything is unlocked for you.':'Tap anything to try it on. Online chess, ludo and UNO wins pay 35 coins.'),
+      h('div.mute',null,admin?'Everything is unlocked for you.':'Tap anything to try it on. Every online win pays 35 coins.'),
       tabs,h('div.shop-grid',null,tiles),...buys,note,h('button.btn',{type:'button',onclick:save},'Save look'))}
   async function save(){const n=(draft.display_name||'').trim();if(!n)return note.textContent='Name cannot be empty.';
     if(wanted().length)return note.textContent='Buy the locked item first, or pick another.';
