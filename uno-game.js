@@ -108,8 +108,8 @@ function mount(root,mode,net){
     const order=Array.from({length:n},(_,i)=>(start+i)%n).filter(s=>s!==seat);
     ui.others.replaceChildren(...order.map(s=>{const c=v.counts[s];
       const id=online&&room.seats[s],p=id&&id!=='bot'&&net.people()[id];
-      return h('div.un-p'+(v.turn===s&&v.winner===null?'.on':'')+(v.rules.teams&&seat!==null&&s%2===seat%2?'.mate':''),null,h('div',null,p?net.name(p):label(s)),
-        h('div.un-fan',null,Array.from({length:Math.min(c,8)},()=>h('i'))),h('small',null,c+(c===1?(v.called[s]?' card · UNO!':' card'):' cards')))}));
+      const chip=h('div.un-p'+(v.turn===s&&v.winner===null?'.on':'')+(v.rules.teams&&seat!==null&&s%2===seat%2?'.mate':''),null,h('div',null,p?net.name(p):label(s)),
+        h('div.un-fan',null,Array.from({length:Math.min(c,8)},()=>h('i'))),h('small',null,c+(c===1?(v.called[s]?' card · UNO!':' card'):' cards')));if(p)chip.dataset.uid=id;return chip}));
     ui.table.style.setProperty('--c',HEX[v.color]);
     const t=card(v.top,'div','.un-top');if(lastTop&&lastTop!==v.top+v.n&&v.log.at(-1)?.k==='play'){t.classList.add('pop');beep(520,.08)}lastTop=v.top+v.n;ui.top.replaceChildren(t);
     const mine=seat!==null&&v.turn===seat&&v.winner===null;
