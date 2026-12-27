@@ -76,7 +76,7 @@ a.row:hover,a.row.on{background:var(--card)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}
 .tile{background:var(--card);border-radius:18px;padding:14px;display:grid;gap:10px;align-content:start;transition:transform .45s var(--spring)}
 .tile:active{transform:scale(.93)}
-.tile .av{width:46px;height:46px}
+.gicon{display:block;width:60px;height:60px;border-radius:18px;overflow:hidden;box-shadow:inset 0 1px 0 #ffffff55,0 6px 14px #0005}.gicon svg{display:block;width:100%;height:100%}
 .modes{display:grid;gap:10px;margin-top:18px}
 .modes .mode{display:block;background:var(--card);border-radius:18px;padding:16px;text-align:left}
 select{font-size:16px;background:var(--rail);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;width:100%}
@@ -174,6 +174,8 @@ dialog[open]{display:grid;gap:10px;align-content:start;animation:morph .45s var(
 <script src="chess-game.js?v=3"></script>
 <script src="ludo-rules.js?v=1"></script>
 <script src="ludo-game.js?v=1"></script>
+<script src="uno-rules.js?v=1"></script>
+<script src="uno-game.js?v=1"></script>
 <script>
 const $=id=>document.getElementById(id);
 const URL_='https://xvoutobyfokjcdztyjyz.supabase.co', KEY='sb_publishable_RAq__Gr-0Ount61-uStR3w_C3ffrRUo';
@@ -266,6 +268,41 @@ const GAMES=[['Chess','Board'],['Checkers','Board'],['Connect Four','Board'],['T
 ['Snake Arena','Arcade'],['Cell Arena','Arcade'],['Tank Duel','Arcade'],['Air Hockey','Arcade'],['Platform Fighter','Arcade'],['Bomb Arena','Arcade'],['Racing Duel','Arcade'],['Mini Golf','Arcade'],['8 Ball Pool','Arcade'],
 ['UNO','Party'],['Crazy Eights','Party'],['Word Duel','Party'],['Memory Match','Party'],['Reaction Duel','Party'],['Geo Guess','Party'],['Math Duel','Party']];
 const slug=n=>n.toLowerCase().replace(/ /g,'-');
+// one drawn icon per game: [top colour, bottom colour, art on a 48x48 box]
+const GICON=(()=>{
+const c=(x,y,r,f='#fff',m='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${m}/>`;
+const r=(x,y,w,h,f='#fff',rx=2,m='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" ${m}/>`;
+const p=(d,f='#fff',m='')=>`<path d="${d}" fill="${f}" ${m}/>`;
+const l=(d,col='#fff',w=3,m='')=>`<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${m}/>`;
+const t=(x,y,txt,size=13,f='#1d1b26')=>`<text x="${x}" y="${y}" font-family="system-ui,sans-serif" font-size="${size}" font-weight="800" text-anchor="middle" fill="${f}">${txt}</text>`;
+const K='#1d1b26',card=(a,x,y,f)=>r(x,y,17,25,f,4,`transform="rotate(${a} ${x+8} ${y+22})" stroke="#fff" stroke-width="2"`);
+return{
+'chess':['#8b7bff','#4a35c9',p('M14 39h21v-4l-4-3c3-12 0-20-10-23l-1-4-4 5c-4 4-7 9-7 12l4 3 8-4c0 5-6 7-6 14z')+c(21,17,1.6,K)],
+'checkers':['#ff7a7a','#c22a4b',c(19,29,11,K)+c(19,27,11,'#3a3750')+c(29,21,11,'#c9c6da')+c(29,19,11)+c(29,19,6,'none','stroke="#c22a4b" stroke-width="2"')],
+'connect-four':['#4f9dff','#1f4fc4',r(8,10,32,29,'#ffffff30',6)+[0,1,2].map(y=>[0,1,2].map(x=>c(15+x*9,16+y*8.5,3.4,[['#fff','#fff','#fff'],['#fff','#ff5d6c','#ffd24a'],['#ffd24a','#ff5d6c','#ff5d6c']][y][x])).join('')).join('')],
+'tic-tac-toe':['#2fd1b0','#0f7f86',l('M19 9v30M29 9v30M9 19h30M9 29h30','#ffffff90',2.5)+l('M11 11l5 5M16 11l-5 5M32 32l5 5M37 32l-5 5','#fff',3)+c(24,24,3.4,'none','stroke="#ffd24a" stroke-width="3"')],
+'battleship':['#38b6e8','#14558f',p('M7 29h34l-6 9H13z')+r(16,22,16,7,'#dfeaf5')+r(21,15,7,7)+l('M24 15V8','#fff',2)+p('M24 8l8 3-8 3z','#ff5d6c')+l('M7 42q4-3 8 0t8 0t8 0t9 0','#bfe8ff',2)],
+'othello':['#38b56a','#146a45',c(17,17,8)+c(31,17,8,K)+c(17,31,8,K)+c(31,31,8)],
+'gomoku':['#e0a458','#9a5f24',l('M10 16h28M10 24h28M10 32h28M16 10v28M24 10v28M32 10v28','#5c3612',1.4)+c(16,32,4.6,K)+c(24,24,4.6,K)+c(32,16,4.6,K)+c(32,32,4.6)+c(16,16,4.6)],
+'backgammon':['#c96a4a','#6e2c22',p('M8 9l5 19 5-19zM22 9l5 19 5-19z','#ffd9a8')+p('M15 39l5-19 5 19zM29 39l5-19 5 19z','#3a1510')+c(20,35,4.6)+c(34,35,4.6)],
+'ludo':['#ffffff','#dcd8ee',r(8,8,15,15,'#ff4d5e',3)+r(25,8,15,15,'#2fc46f',3)+r(25,25,15,15,'#ffc21f',3)+r(8,25,15,15,'#3d8bff',3)+r(16,16,16,16,'#fff',4,'stroke="#1d1b26" stroke-width="1.5"')+c(20,20,1.8,K)+c(28,20,1.8,K)+c(24,24,1.8,K)+c(20,28,1.8,K)+c(28,28,1.8,K)],
+'snake-arena':['#7ddc4a','#2b8a3e',l('M10 37h18a6 6 0 0 0 0-12h-8a6 6 0 0 1 0-12h12','#fff',7)+c(34,13,5.5)+c(35.5,11.5,1.5,K)+l('M39 14h4','#ff5d6c',2)+c(38,35,4,'#ff5d6c')],
+'cell-arena':['#c77dff','#6a2fbf',c(19,27,13,'#ffffffdd')+c(19,27,5,'#8a4bd6')+c(34,14,7,'#ffffffaa')+c(34,14,2.4,'#8a4bd6')+c(37,35,3.5,'#ffd24a')+c(11,10,2.6,'#6ff0c8')],
+'tank-duel':['#9bbf5a','#4d6b23',r(8,30,32,10,K,5)+[14,21,28,35].map(x=>c(x,35,2.8,'#c9c6da')).join('')+r(11,23,26,8,'#eef5dc',3)+r(17,15,13,9,'#fff',4)+r(28,17,14,4)],
+'air-hockey':['#5ac8fa','#2563c9',r(11,7,26,34,'none',8,'stroke="#fff" stroke-width="2.4"')+l('M11 24h26','#fff',1.6)+c(24,24,6,'none','stroke="#fff" stroke-width="1.6"')+c(24,33,6,'#ff5d6c')+c(24,33,2.5)+c(28,17,3.6,K)],
+'platform-fighter':['#ffa24a','#d1461f',r(8,34,32,6,'#fff',3)+c(17,15,5)+l('M17 21v7l-5 6M17 28l5 6M17 23l9-3','#fff',3.4)+p('M33 12l2.500 6 6 .500-4.500 4 1.500 6-5.500-3.500-5.500 3.500 1.500-6-4.500-4 6-.500z','#ffe45c')],
+'bomb-arena':['#6b7394','#2b2e45',c(22,29,13,K)+c(17,24,3.5,'#ffffff55')+r(26,13,9,8,K,2,'transform="rotate(35 30 17)"')+l('M33 13q4-6 8-3','#e8d9b0',2.5)+p('M41 4l1.500 4 4 1.500-4 1.500-1.500 4-1.500-4-4-1.500 4-1.500z','#ffd24a')],
+'racing-duel':['#ff5d6c','#a3153a',p('M6 31v-5l6-2 6-8h13l6 8 5 2v5z')+p('M19 19h5v5h-9zM27 19h3l4 5h-7z','#7fc8ff')+c(15,32,5.5,K)+c(34,32,5.5,K)+c(15,32,2,'#c9c6da')+c(34,32,2,'#c9c6da')+l('M4 17h8M3 22h5','#fff',2)],
+'mini-golf':['#5fd068','#1d7a46',`<ellipse cx="26" cy="37" rx="15" ry="5" fill="#ffffff35"/><ellipse cx="29" cy="36" rx="5" ry="2.2" fill="#1d1b26"/>`+l('M29 36V9','#fff',2.6)+p('M29 9l12 5-12 5z','#ff5d6c')+c(14,35,4.6)],
+'8-ball-pool':['#1f9d74','#0b5643',c(24,24,16,K)+c(19,17,3,'#ffffff55')+c(24,25,8.5)+t(24,29.5,'8')],
+'uno':['#ff5d6c','#b3202f',card(-18,9,12,'#3d8bff')+card(2,16,10,'#ffc21f')+card(22,23,12,'#2fc46f')+c(32,28,4.5)],
+'crazy-eights':['#ff8fc7','#b0307a',card(-14,11,11,'#fff')+card(12,22,12,'#fff')+t(19,27,'8',14,'#d6294a')+t(31,30,'8',14)],
+'word-duel':['#6fcf7f','#2b7a4b',[['W','#2fc46f'],['O','#ffc21f'],['R','#fff'],['D','#fff']].map(([ch,f],i)=>{const x=8+(i%2)*17,y=8+(i>>1)*17;return r(x,y,15,15,f,4)+t(x+7.5,y+11.5,ch,11)}).join('')],
+'memory-match':['#7aa2ff','#3b3fb5',r(8,12,15,22,'#fff',4,'transform="rotate(-8 15 23)"')+p('M15.500 18l2 4 4.500.500-3.500 3 1 4.500-4-2.500-4 2.500 1-4.500-3.500-3 4.500-.500z','#ff5d6c')+r(26,14,15,22,'#ffffff55',4,'transform="rotate(8 33 25)" stroke="#fff" stroke-width="2"')+t(33.5,30,'?',13,'#fff')],
+'reaction-duel':['#ffd24a','#e07a00',p('M27 4L11 28h11l-3 16 18-25H25z','#fff','stroke="#8a4b00" stroke-width="1.5" stroke-linejoin="round"')],
+'geo-guess':['#4fd0e0','#16688a',c(22,25,15)+p('M11 18q7-6 13-3l-2 5-6 1-1 6-6-2zM24 27l8-1 3 5-6 7-4-4z','#3fae62')+p('M36 4a7 7 0 0 0-7 7c0 5 7 12 7 12s7-7 7-12a7 7 0 0 0-7-7z','#ff4d5e','stroke="#fff" stroke-width="1.5"')+c(36,11,2.4)],
+'math-duel':['#a78bfa','#5b30c9',[['+',8,8],['−',25,8],['×',8,25],['÷',25,25]].map(([s,x,y])=>r(x,y,15,15,'#fff',4)+t(x+7.5,y+13,s,17,'#5b30c9')).join('')]}})();
+function gameIcon(name){const[a,b,art]=GICON[slug(name)],e=h('span.gicon');e.innerHTML=`<svg viewBox="0 0 48 48" aria-hidden="true">${art}</svg>`;e.style.background=`linear-gradient(150deg,${a},${b})`;return e}
 const ICONS={home:['Chats','M4 5h16v11H9l-5 4z'],games:['Games','M7 8h10a4 4 0 0 1 4 4l-1 5c-1 2-3 1-5-2H9c-2 3-4 4-5 2l-1-5a4 4 0 0 1 4-4zM8 11v3M6.500 12.500h3M16 12h.1'],
  ranks:['Ranks','M8 4h8v5a4 4 0 0 1-8 0zM5 5h3M16 5h3M12 13v4M8 20h8'],me:['Me','M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20c1-4 4-5 7-5s6 1 7 5']};
 for(const[k,[label,d]] of Object.entries(ICONS)){const a=h('a',{href:'#'+k,id:'nav-'+k});
@@ -329,7 +366,7 @@ async function fillChat(){const box=$('msgs');if(!box)return;const id=box.datase
   if(isGroup&&gunread[id]){await sb.rpc('read_group',{gid:id});delete gunread[id];badges();fillSide()}}
 
 // a game invite message gets a join button
-const invite=body=>{const m=/^(♟|🎲) .*Room code: ([A-Z0-9]{5})$/u.exec(body);return m?h('a.ghost',{href:`#game/${m[1]==='♟'?'chess':'ludo'}/online/join-${m[2]}`,style:'display:inline-block;margin-top:6px'},'Join game'):null};
+const invite=body=>{const m=/^(♟|🎲|🃏) .*Room code: ([A-Z0-9]{5})$/u.exec(body);return m?h('a.ghost',{href:`#game/${{'♟':'chess','🎲':'ludo','🃏':'uno'}[m[1]]}/online/join-${m[2]}`,style:'display:inline-block;margin-top:6px'},'Join game'):null};
 const groupIcon=g=>{const a=h('span.av',null,g.name[0].toUpperCase());a.style.background=colour(g.name);return a};
 const friendList=()=>friends.filter(f=>f.status==='accepted'&&other(f)).map(other);
 function sheet(...kids){const d=$('modal');d.replaceChildren(h('div.box.sheet',null,...kids),h('button.ghost',{onclick:()=>d.close()},'Close'));d.showModal()}
@@ -373,7 +410,7 @@ function chatsView(id,isGroup){
 
 // ---------- games ----------
 const page=(...kids)=>{$('view').className='';$('view').replaceChildren(h('div.page',null,h('div.wrap',null,...kids)))};
-function gamesView(){const tile=([n,c])=>{const i=h('span.av',null,n[0]);i.style.background=colour(n);return h('a.tile',{href:'#game/'+slug(n)},i,h('b',null,n),h('small.mute',null,c))};
+function gamesView(){const tile=([n,c])=>{return h('a.tile',{href:'#game/'+slug(n)},gameIcon(n),h('b',null,n),h('small.mute',null,c))};
   page(h('h2',null,'Games'),h('div.mute',null,'Being built one at a time.'),
     h('div.chips',null,['All','Board','Arcade','Party'].map(c=>h('button'+(c===filter?'.on':''),{onclick:()=>{filter=c;gamesView()}},c))),
     h('div.grid',null,GAMES.filter(g=>filter==='All'||g[1]===filter).map(tile)))}
@@ -383,12 +420,15 @@ function gameView(s,sub,room){const g=GAMES.find(g=>slug(g[0])===s);if(!g)return
     if(!window.IbiChess)return page(h('a.ghost',{href:'#game/chess'},'← Chess'),h('div.box',null,'Chess file is missing. Upload chess-game.js next to index.html.'));
     const root=h('div');page(root);leaveGame=window.IbiChess.mount(root,sub==='bots'?'bot':sub,{sb,room,me:me.id,people:()=>people,friends:friendList});return}
   const mode=(t,d,link)=>link?h('a.mode',{href:link},h('b',null,t),h('div.mute',null,d)):h('button.mode',{disabled:true},h('b',null,t),h('div.mute',null,d+' · not built yet'));
-  const chess=s==='chess',ludo=s==='ludo';
+  const chess=s==='chess',ludo=s==='ludo',uno=s==='uno',ready=chess||ludo||uno;
   if(ludo&&(sub==='bots'||sub==='local'||sub==='online')){
     if(!window.IbiLudo||!window.IbiLudoRules)return page(h('a.ghost',{href:'#game/ludo'},'← Ludo'),h('div.box',null,'Ludo files are missing. Upload ludo-rules.js and ludo-game.js next to index.html.'));
     const root=h('div');page(root);leaveGame=window.IbiLudo.mount(root,sub,{sb,room,me:me.id,people:()=>people,friends:friendList,name:p=>nm(p,'span')});return}
-  page(h('a.ghost',{href:'#games'},'← Games'),h('h2',{style:'margin-top:16px'},g[0]),h('div.mute',null,g[1]),
-    h('div.modes',null,mode('Online','Room codes and friends',(chess||ludo)&&'#game/'+s+'/online'),mode('Bots','Play the computer',(chess||ludo)&&'#game/'+s+'/bots'),mode('Same screen',ludo?'Up to four players, one phone':'Two players, one phone',(chess||ludo)&&'#game/'+s+'/local')))}
+  if(uno&&(sub==='bots'||sub==='local'||sub==='online')){
+    if(!window.IbiUno||!window.IbiUnoRules)return page(h('a.ghost',{href:'#game/uno'},'← UNO'),h('div.box',null,'UNO files are missing. Upload uno-rules.js and uno-game.js next to index.html.'));
+    const root=h('div');page(root);leaveGame=window.IbiUno.mount(root,sub,{sb,room,me:me.id,people:()=>people,friends:friendList,name:p=>nm(p,'span')});return}
+  page(h('a.ghost',{href:'#games'},'← Games'),h('div',{style:'display:flex;gap:14px;align-items:center;margin-top:16px'},gameIcon(g[0]),h('div',null,h('h2',null,g[0]),h('div.mute',null,g[1]))),
+    h('div.modes',null,mode('Online','Room codes and friends',ready&&'#game/'+s+'/online'),mode('Bots','Play the computer',ready&&'#game/'+s+'/bots'),mode('Same screen',uno?'Up to six players, one phone':ludo?'Up to four players, one phone':'Two players, one phone',ready&&'#game/'+s+'/local')))}
 
 // ---------- leaderboards ----------
 async function ranksView(){const mine=nonce,list=h('div',null,h('div.mute',null,'Loading...'));
@@ -429,7 +469,7 @@ function meView(){
         note.textContent=up.error?'Bought! Tap Save to wear it.':'Bought and equipped 🎉';draw()}},
         short>0?`${cat.name(k)}: ${short} more coins needed`:`Buy ${cat.name(k)} · ${price}`)});
     shop.replaceChildren(h('div.wallet',null,h('span.mute',null,'Your coins'),h('b',null,admin?'🪙 ∞':'🪙 '+(me.coins||0))),
-      h('div.mute',null,admin?'Everything is unlocked for you.':'Tap anything to try it on. Online chess and ludo wins pay 35 coins.'),
+      h('div.mute',null,admin?'Everything is unlocked for you.':'Tap anything to try it on. Online chess, ludo and UNO wins pay 35 coins.'),
       tabs,h('div.shop-grid',null,tiles),...buys,note,h('button.btn',{type:'button',onclick:save},'Save look'))}
   async function save(){const n=(draft.display_name||'').trim();if(!n)return note.textContent='Name cannot be empty.';
     if(wanted().length)return note.textContent='Buy the locked item first, or pick another.';
