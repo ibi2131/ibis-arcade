@@ -88,6 +88,7 @@ function mount(root,mode,net){
     const bar=(el,c)=>{const name=mode==='local'?(c==='w'?'White':'Black'):c===cfg.color?'You':online?who(c==='w'?room.white:room.black):LEVELS[cfg.level][0]+' bot';
       const other=c==='w'?'b':'w',lead=score[c]-score[other],ms=clock?.[c];
       el.className='ch-player'+(!over&&game.turn()===c?' ch-turn':'');
+      if(online)el.dataset.uid=c==='w'?room.white:room.black;
       el.replaceChildren(...[h('b',null,name),h('span.ch-taken',null,gone[other].map(piece),lead>0?h('small',null,'+'+lead):null),
         clock?h('span.ch-clock',null,Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0')):null].filter(Boolean))};
     bar(bottom,flipped?'b':'w');bar(top,flipped?'w':'b')}
