@@ -55,7 +55,7 @@ function mount(root,mode,net){
   let dead=false,timer=null,poll=null,channel=null,raf=0;
   let level='medium',callRule=true,count=2;
   let st=null,players=2,ui=null,anim=null,dirty=true,thinking=false;
-  let aim={dx:1,dy:0},power=0,spin={x:0,y:0},call=null,cuePos=null,dragCue=false,remote=null,sinking=[];
+  let aim={dx:1,dy:0},grab=null,dragged=false,power=0,spin={x:0,y:0},call=null,cuePos=null,dragCue=false,remote=null,sinking=[];
   let room=null,n=0,shown='',syncing=false,again=false,busy=false,seen=0,lastAim=0;
   const back=(label,href)=>h('a.ghost',{href},'← '+label);
   const later=(fn,ms)=>{clearTimeout(timer);timer=setTimeout(()=>{if(!dead)fn()},ms)};
@@ -75,13 +75,13 @@ function mount(root,mode,net){
     for(const i of P.legal(st)){const b=st.balls[i];if(!b)continue;const d=(b[0]-cx)**2+(b[1]-cy)**2;if(d<bd){bd=d;best=b}}
     if(st.brk)best=[750,H/2];
     if(best){const dx=best[0]-cx,dy=best[1]-cy,l=Math.hypot(dx,dy)||1;aim={dx:dx/l,dy:dy/l}}}
-  function newTurn(){power=0;spin={x:0,y:0};call=null;cuePos=null;remote=null;dragCue=false;if(st&&!st.over)aimAtSomething();setPower(0);dot()}
+  function newTurn(){power=0;spin={x:0,y:0};call=null;cuePos=null;remote=null;dragCue=false;grab=null;if(st&&!st.over)aimAtSomething();setPower(0);dot()}
 
   // ----- screen -----
   function layout(backLink,extra){
     const plates=[0,1].map(()=>{const names=h('div.pl-n'),balls=h('div.pl-g');return{el:h('div.pl-p',null,names,balls),names,balls}});
     const say=h('div.pl-say',{role:'status'}),over=h('div.pl-over');
-    const canvas=h('canvas',{ariaLabel:'Pool table. Drag to aim.'}),table=h('div.pl-table',null,canvas);
+    const canvas=h('canvas',{ariaLabel:'Pool table. Drag to turn the cue.'}),table=h('div.pl-table',null,canvas);
     const spinBtn=h('button.pl-spin',{type:'button',ariaLabel:'Spin',onclick:openPad},h('i'));
     const fill=h('b'),knob=h('u',null,'PULL'),track=h('div.pl-power',{role:'slider',ariaLabel:'Shot power: pull down and let go'},fill,knob);
     const nudge=(label,dir,text)=>{let rep=null;const turn=()=>{if(!myTurn())return;const e=.004*dir,x=aim.dx-aim.dy*e,y=aim.dy+aim.dx*e,l=Math.hypot(x,y);aim={dx:x/l,dy:y/l};dirty=true;tellAim()};
@@ -107,14 +107,26 @@ function mount(root,mode,net){
   function down(e){if(!myTurn())return;e.preventDefault();ui.canvas.setPointerCapture(e.pointerId);closePad();
     const[x,y]=at(e),c=cueSpot();
     if(needCall())for(let k=0;k<6;k++){const[px,py]=P.POCKETS[k];if(Math.hypot(x-px,y-py)<55){call=k;dirty=true;paintSay();return}}
-    if(canPlace()&&Math.hypot(x-c[0],y-c[1])<38){dragCue=true;return}
-    ui.aiming=true;point(x,y)}
+    if(canPlace()&&Math.hypot(x-c[0],y-c[1])<28){dragCue=true;dragged=false;return}
+    // touching never moves the stick: only dragging turns it
+    grab={a:Math.atan2(y-c[1],x-c[0]),x,y,turned:false}}
   function move(e){if(!myTurn())return;const[x,y]=at(e);
     if(dragCue){const nx=round(Math.max(R,Math.min(st.hand?W-R:P.HEAD,x)),100),ny=round(Math.max(R,Math.min(H-R,y)),100);
-      if(P.free(st.balls,nx,ny)){cuePos=[nx,ny];dirty=true;tellAim()}return}
-    if(ui.aiming)point(x,y)}
-  function up(){if(!ui)return;if(dragCue)aimAtSomething();dragCue=false;ui.aiming=false;dirty=true;tellAim(true)}
-  function point(x,y){const c=cueSpot(),dx=x-c[0],dy=y-c[1],l=Math.hypot(dx,dy);if(l<R)return;aim={dx:dx/l,dy:dy/l};dirty=true;tellAim()}
+      if(P.free(st.balls,nx,ny)){cuePos=[nx,ny];dragged=true;dirty=true;tellAim()}return}
+    if(!grab)return;
+    if(!grab.turned&&Math.hypot(x-grab.x,y-grab.y)<6)return;
+    const c=cueSpot(),a=Math.atan2(y-c[1],x-c[0]),far=Math.hypot(x-c[0],y-c[1]);
+    let turn=a-grab.a;if(turn>PI)turn-=2*PI;if(turn<-PI)turn+=2*PI;
+    grab.a=a;if(!grab.turned){grab.turned=true;return}
+    if(far<2*R)return; // right on top of the white ball the angle is meaningless
+    turn*=Math.min(1,far/150);rotate(turn);tellAim()}
+  function up(e){if(!ui)return;if(dragCue&&dragged)aimAtSomething();
+    // a clean tap right on a ball aims at it
+    else if(grab&&!grab.turned&&e.type==='pointerup'&&myTurn())for(let i=1;i<16;i++){const b=st.balls[i];
+      if(b&&Math.hypot(grab.x-b[0],grab.y-b[1])<R*1.8){point(b[0],b[1]);break}}
+    dragCue=false;grab=null;dirty=true;tellAim(true)}
+  function rotate(t){const c=Math.cos(t),s=Math.sin(t),x=aim.dx*c-aim.dy*s,y=aim.dx*s+aim.dy*c,l=Math.hypot(x,y);aim={dx:x/l,dy:y/l};dirty=true}
+  function point(x,y){const c=cueSpot(),dx=x-c[0],dy=y-c[1],l=Math.hypot(dx,dy);if(l<R)return;aim={dx:dx/l,dy:dy/l};dirty=true}
   function pull(e){const r=ui.track.getBoundingClientRect();setPower(Math.max(0,Math.min(1,(e.clientY-r.top-16)/(r.height-32))));tellAim()}
   function setPower(p){power=p;if(!ui)return;const ht=ui.track.clientHeight;ui.fill.style.height=p*ht+'px';ui.knob.style.top=(3+p*(ht-32))+'px';
     ui.knob.textContent=p<.04?'PULL':Math.round(p*100);dirty=true}
@@ -196,7 +208,7 @@ function mount(root,mode,net){
     else{const who=nameOf(st.turn),turn=who==='You'?'Your turn':who+"'s turn";
       if(myTurn()&&needCall())text=call===null?'Tap the pocket for the 8 ball':'Now sink the 8 in the gold pocket';
       else if(thinking)text='Bot is aiming…';
-      else text=(st.say&&st.say!=='Break!'?st.say+' ':'')+(st.brk&&myTurn()?'Your break! Pull the slider down.':turn)}
+      else text=(st.say&&st.say!=='Break!'?st.say+' ':'')+(st.brk&&myTurn()?'Drag to aim, then pull the slider down.':turn)}
     ui.say.textContent=text}
   function paintPlates(){
     [0,1].forEach(side=>{const p=ui.plates[side],g=st.groups[side];
