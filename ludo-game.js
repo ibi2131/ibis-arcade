@@ -31,40 +31,51 @@ function boardSvg(){
     for(let t=0;t<4;t++)s+=`<circle cx="${x+2+(t%2)*2}" cy="${y+2+(t>>1)*2}" r=".62" fill="${SOFT[c]}" stroke="${COLOR[c]}" stroke-width=".12"/>`});
   [['6,6 6,9 7.5,7.5',0],['6,6 9,6 7.5,7.5',1],['9,6 9,9 7.5,7.5',2],['6,9 9,9 7.5,7.5',3]].forEach(([p,c])=>s+=`<polygon points="${p}" fill="${COLOR[c]}" stroke="#fff" stroke-width=".06"/>`);
   return `<svg viewBox="0 0 15 15" aria-hidden="true">${s}</svg>`}
-const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const PIPS={1:[4],2:[2,6],3:[2,4,6],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+// how the cube is turned to show each number, and where each face sits on it
+const SHOW={1:[0,0],2:[0,-90],3:[-90,0],4:[90,0],5:[0,90],6:[0,180]};
+const SIDE={1:'translateZ(var(--z))',2:'rotateY(90deg) translateZ(var(--z))',3:'rotateX(90deg) translateZ(var(--z))',4:'rotateX(-90deg) translateZ(var(--z))',5:'rotateY(-90deg) translateZ(var(--z))',6:'rotateY(180deg) translateZ(var(--z))'};
+const PIN=c=>`<svg viewBox="0 0 40 52" aria-hidden="true"><path d="M20 50C16 41 3 31 3 19a17 17 0 0 1 34 0c0 12-13 22-17 31Z" fill="${c}" stroke="#1d1b26" stroke-width="2.5"/><circle cx="20" cy="18.5" r="10.5" fill="#fff"/><circle cx="20" cy="18.5" r="6" fill="${c}"/><path d="M8.5 16a12 12 0 0 1 8-9.5" stroke="#fff" stroke-opacity=".75" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
 
 const css=`
-.ld{display:grid;gap:8px;max-width:min(520px,calc(100dvh - 290px));min-width:290px;margin:0 auto}
+.ld{display:grid;gap:8px;max-width:min(520px,calc(100dvh - 270px));min-width:290px;margin:0 auto}
 .ld>.ghost{justify-self:start}
 .ld-head{display:flex;justify-content:space-between;gap:8px}
 .ld-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.ld-p{display:flex;align-items:center;gap:8px;min-width:0;background:var(--card);border:2px solid transparent;border-radius:12px;padding:7px 10px;transition:transform .35s var(--spring)}
+.ld-p{display:flex;align-items:center;gap:8px;min-width:0;min-height:68px;background:var(--card);border:2px solid transparent;border-radius:14px;padding:5px 8px;transition:border-color .2s,background .2s}
 .ld-p.right{flex-direction:row-reverse;text-align:right}
-.ld-p i{flex:none;width:14px;height:14px;border-radius:50%;background:var(--c)}
-.ld-p div{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.25}
+.ld-p>div:not(.ld-slot){flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.3}
+.ld-p>div>b:first-child::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:5px}
 .ld-p small{display:block;color:var(--mute);font-size:11px}
-.ld-p.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,var(--card));transform:scale(1.04)}
+.ld-p.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 24%,var(--card))}
 .ld-p.gone{visibility:hidden}
-.ld-wrap{position:relative;aspect-ratio:1;width:100%}
+.ld-slot{flex:none;width:54px;height:54px;border-radius:14px;border:2px dashed #ffffff18}
+.ld-p.on .ld-slot{border-color:transparent}
+.ld-wrap{position:relative;aspect-ratio:1;width:100%;touch-action:manipulation}
 .ld-board{position:absolute;inset:0;border-radius:12px;overflow:hidden;box-shadow:0 0 0 4px var(--card)}
 .ld-board svg{width:100%;height:100%;display:block}
-.ld-t{position:absolute;width:6.6%;aspect-ratio:1;padding:0;border-radius:50%;transform:translate(-50%,-50%) scale(var(--k,1));transition:left .13s ease,top .13s ease,transform .2s var(--spring);pointer-events:none;background:radial-gradient(circle at 35% 30%,#fff8 0 14%,transparent 16%),var(--c);border:2px solid #fff;box-shadow:0 0 0 1.5px #1d1b26,0 3px 5px #0006;z-index:2}
-.ld-t::after{content:"";position:absolute;inset:27%;border-radius:50%;background:#ffffff55}
-.ld-t.go{pointer-events:auto;cursor:pointer;z-index:4;animation:ld-go .7s ease-in-out infinite alternate}
-.ld-t.go::before{content:"";position:absolute;inset:-9px;border-radius:50%;border:2.5px dashed #1d1b26;animation:ld-turn 3s linear infinite}
-.ld-t.hop{transform:translate(-50%,-80%) scale(1.15)}
-@keyframes ld-go{to{transform:translate(-50%,-62%) scale(calc(var(--k,1)*1.12))}}
+.ld-t{position:absolute;width:6.8%;height:8.8%;padding:0;border:0;background:none;transform:translate(-50%,-82%) scale(var(--k,1));transform-origin:50% 82%;transition:left var(--step,.17s) linear,top var(--step,.17s) linear,transform .2s;pointer-events:none}
+.ld-t svg{display:block;width:100%;height:100%;position:relative;z-index:1;transform-origin:50% 96%}
+.ld-t::after{content:"";position:absolute;left:18%;right:18%;bottom:-3%;height:14%;border-radius:50%;background:#0005}
+.ld-t.go{cursor:pointer}
+.ld-t.go svg{animation:ld-go .45s ease-in-out infinite alternate}
+.ld-t.go::before{content:"";position:absolute;left:-12%;right:-12%;bottom:-18%;aspect-ratio:1;height:auto;border-radius:50%;border:3px dashed #1d1b26;animation:ld-turn 2.4s linear infinite;transform-origin:center}
+@keyframes ld-go{to{transform:translateY(-16%) scale(1.08)}}
 @keyframes ld-turn{to{rotate:360deg}}
-.ld-bar{display:flex;align-items:center;gap:14px;min-height:74px}
-.ld-die{flex:none;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:2px;width:70px;height:70px;padding:10px;border-radius:18px;background:#fff;border:4px solid var(--c);transition:transform .3s var(--spring)}
-.ld-die:disabled{opacity:1;cursor:default}
-.ld-die i{border-radius:50%}.ld-die i.p{background:#1d1b26}
-.ld-die.go{animation:ld-bob .6s ease-in-out infinite alternate;box-shadow:0 0 18px var(--c)}
-@keyframes ld-bob{to{transform:scale(1.09) rotate(-4deg)}}
-.ld-die.roll{animation:ld-roll .5s linear}
-@keyframes ld-roll{to{transform:rotate(360deg)}}
-.ld-say{flex:1;min-width:0;font-weight:600}
-.ld-over{position:absolute;inset:0;display:grid;place-items:center;background:#0a0a0eaa;border-radius:12px;z-index:9}
+.ld-boom{position:absolute;width:12%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;border:4px solid #fff;pointer-events:none;animation:ld-boom .5s ease-out forwards;z-index:70}
+@keyframes ld-boom{from{scale:.2}to{scale:1.6;opacity:0}}
+.ld-die{display:block;width:54px;height:54px;padding:3px;border:0;background:none;perspective:260px;cursor:default}
+.ld-die:disabled{opacity:1}
+.ld-die.go{cursor:pointer;animation:ld-bob .5s ease-in-out infinite alternate}
+.ld-die.go .ld-cube i{box-shadow:0 0 0 2px var(--c),0 0 14px var(--c)}
+@keyframes ld-bob{to{transform:scale(1.1)}}
+.ld-cube{display:block;width:48px;height:48px;--z:24px;position:relative;transform-style:preserve-3d;transition:transform var(--toss,.6s) cubic-bezier(.2,.75,.3,1.08)}
+.ld-cube.spin{animation:ld-spin .45s linear infinite}
+@keyframes ld-spin{to{transform:rotateX(360deg) rotateY(360deg)}}
+.ld-cube i{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:7px;border-radius:11px;background:linear-gradient(145deg,#fff,#dedbe8);border:3px solid var(--c);backface-visibility:hidden}
+.ld-cube b{margin:1px;border-radius:50%}.ld-cube b.p{background:#1d1b26}
+.ld-say{text-align:center;font-weight:600;min-height:1.5em}
+.ld-over{position:absolute;inset:0;display:grid;place-items:center;background:#0a0a0eaa;border-radius:12px;z-index:100}
 .ld-over .box{width:min(260px,88%);text-align:center}
 .ld-pick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .ld-pick button{background:var(--rail);border:2px solid transparent;border-radius:12px;padding:12px 0;font:700 1.2rem var(--disp)}
@@ -74,6 +85,8 @@ const style=document.createElement('style');style.textContent=css;document.head.
 
 function mount(root,mode,net){
   const online=mode==='online';
+  let fast=false;try{fast=localStorage.getItem('ibi-ludo-fast')==='1'}catch{}
+  const ms=t=>fast?t*.55:t;
   let dead=false,g=null,view=[],busy=false,seenN=0,ui=null,humans=[],gen=0;
   let room=null,offset=0,syncing=false,again=false,channel=null,poll=null,shown='',acting=false,closed=false;
   const back=(label,href)=>h('a.ghost',{href},'← '+label);
@@ -83,54 +96,77 @@ function mount(root,mode,net){
 
   // ----- the board screen, shared by every mode -----
   function layout(backLink,extra){
-    const chips=[0,1,3,2].map(s=>{const name=h('b'),info=h('small');return{s,el:h('div.ld-p'+(s===1||s===2?'.right':''),null,h('i'),h('div',null,name,info)),name,info}});
+    const chips=[0,1,3,2].map(s=>{const name=h('b'),info=h('small'),slot=h('div.ld-slot');return{s,el:h('div.ld-p'+(s===1||s===2?'.right':''),{onclick:()=>{if(ui.die.parentNode===slot&&!ui.die.disabled)tapDie()}},h('div',null,name,info),slot),name,info,slot}});
     chips.forEach(c=>c.el.style.setProperty('--c',COLOR[c.s]));
     const board=h('div.ld-board');board.innerHTML=boardSvg();
-    const tokens=Array.from({length:16},(_,i)=>{const b=h('button.ld-t',{type:'button',ariaLabel:NAME[i>>2]+' token '+(i%4+1),onclick:()=>pick(i)});b.style.setProperty('--c',COLOR[i>>2]);return b});
+    const tokens=Array.from({length:16},(_,i)=>{const b=h('button.ld-t',{type:'button',ariaLabel:NAME[i>>2]+' token '+(i%4+1)});b.style.setProperty('--c',COLOR[i>>2]);b.innerHTML=PIN(COLOR[i>>2]);return b});
     const over=h('div.ld-over');over.hidden=true;
-    const die=h('button.ld-die',{type:'button',ariaLabel:'Roll the dice',disabled:true,onclick:()=>tapDie()},Array.from({length:9},()=>h('i')));
+    const cube=h('span.ld-cube',null,[1,2,3,4,5,6].map(d=>{const f=h('i',null,Array.from({length:9},(_,i)=>h('b'+(PIPS[d].includes(i)?'.p':''))));f.style.transform=SIDE[d];return f}));
+    const die=h('button.ld-die',{type:'button',ariaLabel:'Roll the dice',disabled:true,onclick:e=>{e.stopPropagation();tapDie()}},cube);
     const say=h('div.ld-say',{role:'status'}),tools=h('div.ch-controls');
-    const wrap=h('div.ld-wrap',null,board,tokens,over);
-    ui={chips,tokens,over,die,say,tools,wrap};
-    root.replaceChildren(h('div.ld',null,h('div.ld-head',null,backLink,extra),h('div.ld-row',null,chips[0].el,chips[1].el),wrap,h('div.ld-row',null,chips[2].el,chips[3].el),h('div.ld-bar',null,die,say,tools)));
-    face(6,0)}
-  function face(d,s){ui.die.style.setProperty('--c',COLOR[s]);[...ui.die.children].forEach((p,i)=>p.className=PIPS[d].includes(i)?'p':'')}
+    const wrap=h('div.ld-wrap',{onclick:boardTap},board,tokens,over);
+    const speed=h('button.ghost',{type:'button',onclick:()=>{fast=!fast;try{localStorage.setItem('ibi-ludo-fast',fast?'1':'0')}catch{}speed.textContent=fast?'Speed: fast':'Speed: normal'}},fast?'Speed: fast':'Speed: normal');
+    ui={chips,tokens,over,die,cube,say,tools,wrap,turns:0};
+    root.replaceChildren(h('div.ld',null,h('div.ld-head',null,backLink,speed,extra),h('div.ld-row',null,chips[0].el,chips[1].el),wrap,h('div.ld-row',null,chips[2].el,chips[3].el),say,tools));
+    chips[0].slot.append(die);face(6,0)}
+  // turn the cube to a number; "toss" adds a couple of full tumbles on the way
+  function face(d,s,toss){ui.die.style.setProperty('--c',COLOR[s]);const c=ui.cube,[x,y]=SHOW[d];
+    if(toss)ui.turns+=2;c.style.setProperty('--toss',toss?ms(.65)+'s':'0s');c.style.transform=`rotateX(${x+ui.turns*360}deg) rotateY(${y+ui.turns*360}deg)`}
+  function seatDie(s){const c=ui.chips.find(c=>c.s===s);if(c&&ui.die.parentNode!==c.slot){c.slot.append(ui.die);ui.die.style.setProperty('--c',COLOR[s])}}
+  // a tap anywhere near a token that can move picks it, so small fingers don't have to be exact
+  function boardTap(e){
+    if(!g||g.phase!=='move')return;
+    const direct=e.target.closest?.('.ld-t');
+    if(e.detail===0&&direct)return pick(ui.tokens.indexOf(direct));
+    const r=ui.wrap.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*15,y=(e.clientY-r.top)/r.height*15;let best=-1,bd=2.2;
+    ui.tokens.forEach((el,i)=>{if(!el.classList.contains('go'))return;const d=Math.hypot(parseFloat(el.style.left)*.15-x,parseFloat(el.style.top)*.15-.4-y);if(d<bd){bd=d;best=i}});
+    if(best>=0)pick(best)}
   // put every token where it belongs, spreading out the ones sharing a square
   function place(){
     const cells={};
     view.forEach((p,i)=>{if(!g.seats[i>>2])return;const k=p<0||p===56?'u'+i:spot(i>>2,i%4,p).join();(cells[k]||=[]).push(i)});
     ui.tokens.forEach((el,i)=>{el.hidden=!g.seats[i>>2]});
     for(const list of Object.values(cells))list.forEach((i,j)=>{let[x,y]=spot(i>>2,i%4,view[i]);const many=list.length>1;
-      if(many){const a=j/list.length*Math.PI*2;x+=Math.cos(a)*.24;y+=Math.sin(a)*.24}
-      const el=ui.tokens[i];el.style.left=x/.15+'%';el.style.top=y/.15+'%';el.style.setProperty('--k',view[i]===56?.62:many?.74:1)})}
+      if(many){const a=j/list.length*Math.PI*2;x+=Math.cos(a)*.27;y+=Math.sin(a)*.22}
+      const el=ui.tokens[i];el.style.left=x/.15+'%';el.style.top=y/.15+'%';el.style.setProperty('--k',view[i]===56?.62:many?.76:1);el.style.zIndex=10+Math.round(y*2)+(g.turn===i>>2?1:0)})}
   function players(){
     for(const c of ui.chips){const s=c.s;c.el.classList.toggle('gone',!g.seats[s]);if(!g.seats[s])continue;
       c.el.classList.toggle('on',g.winner===null&&g.turn===s);
       const id=online&&room.seats[s],p=id&&id!=='bot'&&net.people()[id];
       if(p)c.el.dataset.uid=id;else delete c.el.dataset.uid;
       c.name.replaceChildren(p&&id!==net.me?net.name(p):label(s));
-      c.info.textContent=NAME[s]+' · '+[0,1,2,3].filter(k=>view[s*4+k]===56).length+'/4 home'}}
+      const done=[0,1,2,3].reduce((a,k)=>a+view[s*4+k]+1,0);c.info.textContent=Math.round(done/228*100)+'% · '+[0,1,2,3].filter(k=>view[s*4+k]===56).length+'/4 home'}
+    if(g.winner===null)seatDie(g.turn)}
   function idle(){ui.die.disabled=true;ui.die.classList.remove('go');ui.tokens.forEach(t=>t.classList.remove('go'))}
-  const offerRoll=()=>{ui.die.disabled=false;ui.die.classList.add('go');face(g.die||6,g.turn)};
+  const offerRoll=()=>{seatDie(g.turn);ui.die.disabled=false;ui.die.classList.add('go');ui.die.style.setProperty('--c',COLOR[g.turn])};
   const offerMove=list=>list.forEach(t=>ui.tokens[g.turn*4+t].classList.add('go'));
   // tokens that would do exactly the same thing don't need a choice
   const same=list=>list.every(t=>view[g.turn*4+t]===view[g.turn*4+list[0]]);
 
   // ----- animation of one roll or move -----
+  const hop=(el,dur,high=55)=>el.firstChild.animate?.([{transform:'translateY(0) scale(1)'},{transform:`translateY(-${high}%) scale(1.14)`,offset:.45},{transform:'translateY(0) scale(1.14,.82)',offset:.88},{transform:'translateY(0) scale(1)'}],{duration:dur,easing:'ease-in-out'});
+  function boom(i,p){const[x,y]=spot(i>>2,i%4,p),b=h('div.ld-boom');b.style.left=x/.15+'%';b.style.top=y/.15+'%';ui.wrap.append(b);setTimeout(()=>b.remove(),520)}
+  const rattle=()=>{for(let i=0;i<6;i++)setTimeout(()=>beep(170+Math.random()*260,.025),i*ms(75))};
   async function play(e){
-    const mine=gen,alive=()=>!dead&&mine===gen;idle();
+    const mine=gen,alive=()=>!dead&&mine===gen;idle();seatDie(e.s);
     if(e.k==='roll'){
-      ui.die.classList.remove('roll');ui.die.offsetWidth;ui.die.classList.add('roll');
-      for(let i=0;i<5&&alive();i++){face(1+(Math.random()*6|0),e.s);beep(200+i*40,.04);await sleep(90)}
-      if(!alive())return;face(e.d,e.s);ui.die.classList.remove('roll');beep(e.d===6?760:420,.12);
+      ui.cube.classList.remove('spin');ui.die.style.setProperty('--c',COLOR[e.s]);
+      face(e.d,e.s,true);rattle();await sleep(ms(680));
+      if(!alive())return;beep(e.d===6?880:440,.14);if(e.d===6)beep(1175,.2);
       ui.say.textContent=label(e.s)+' rolled '+e.d+(e.why==='three'?'. Three sixes, turn lost!':e.why==='none'?'. No move.':'');
-      await sleep(e.why?900:150);return}
-    const i=e.s*4+e.t,el=ui.tokens[i];
-    if(e.from<0){view[i]=0;place();beep(620,.1);await sleep(220)}
-    else for(let p=e.from+1;p<=e.to&&alive();p++){view[i]=p;el.classList.add('hop');place();beep(300+(p%12)*25,.04);await sleep(75);el.classList.remove('hop');await sleep(60)}
+      await sleep(ms(e.why?850:120));return}
+    const i=e.s*4+e.t,el=ui.tokens[i],dur=ms(170);el.style.setProperty('--step',dur+'ms');
+    if(e.from<0){view[i]=0;el.style.setProperty('--step',ms(320)+'ms');place();hop(el,ms(320),110);beep(620,.1);await sleep(ms(340))}
+    else for(let p=e.from+1;p<=e.to&&alive();p++){view[i]=p;place();el.style.zIndex=60;hop(el,dur);beep(300+(p%12)*25,.04);await sleep(dur)}
     if(!alive())return;
-    if(e.cap?.length){beep(140,.3);for(const c of e.cap)view[c]=-1;place();ui.say.textContent=label(e.s)+' knocked '+e.cap.map(c=>label(c>>2)).filter((v,k,a)=>a.indexOf(v)===k).join(' and ')+' home!';await sleep(600)}
-    else if(e.to===56){beep(900,.25);ui.say.textContent=label(e.s)+' got a token home!';await sleep(400)}
+    if(e.cap?.length){
+      beep(140,.35);boom(i,e.to);ui.say.textContent=label(e.s)+' knocked '+e.cap.map(c=>label(c>>2)).filter((v,k,a)=>a.indexOf(v)===k).join(' and ')+' home!';
+      // the knocked token scurries back the way it came
+      await Promise.all(e.cap.map(async c=>{const t=ui.tokens[c],back=Math.min(28,ms(700)/(view[c]+1));t.style.setProperty('--step',back+'ms');
+        for(let p=view[c]-1;p>=0&&alive();p--){view[c]=p;place();await sleep(back)}
+        if(!alive())return;view[c]=-1;t.style.setProperty('--step',ms(260)+'ms');place();hop(t,ms(260),120);await sleep(ms(280))}));
+      await sleep(ms(200))}
+    else if(e.to===56){beep(900,.15);setTimeout(()=>beep(1200,.3),110);boom(i,56);ui.say.textContent=label(e.s)+' got a token home!';await sleep(ms(450))}
     players()}
 
   // ----- same screen and bots -----
@@ -156,13 +192,13 @@ function mount(root,mode,net){
   async function step(){
     const mine=gen;if(dead)return;players();keep();
     if(g.winner!==null)return finishLocal();
-    if(!humans.includes(g.turn)){busy=true;ui.say.textContent=label(g.turn)+' is playing…';await sleep(450);if(dead||mine!==gen)return;
+    if(!humans.includes(g.turn)){busy=true;ui.say.textContent=label(g.turn)+' is playing…';await sleep(ms(300));if(dead||mine!==gen)return;
       await run(g.phase==='roll'?R.roll(g):R.move(g,R.choose(g)),mine);return}
     busy=false;
     const who=humans.length===1?'Your':label(g.turn)+"'s";
     if(g.phase==='roll'){ui.say.textContent=who+' turn. Tap the dice.';offerRoll()}
     else{const list=R.legal(g);ui.say.textContent=who+' move: pick a token.';face(g.die,g.turn);
-      if(same(list)){busy=true;await sleep(250);if(dead||mine!==gen)return;await run(R.move(g,list[0]),mine)}else offerMove(list)}}
+      if(same(list)){busy=true;await sleep(ms(200));if(dead||mine!==gen)return;await run(R.move(g,list[0]),mine)}else offerMove(list)}}
   async function run(e,mine){busy=true;keep();await play(e);if(dead||mine!==gen)return;view=g.pos.slice();place();step()}
   function finishLocal(){
     idle();const text=label(g.winner)==='You'?'You win! 🎉':label(g.winner)+' wins! 🎉';ui.say.textContent=text;
@@ -208,10 +244,16 @@ function mount(root,mode,net){
         h('button.ghost.bad',{onclick:async()=>{await net.sb.rpc('ludo_leave',{rid:room.id});location.hash='game/ludo/online'}},host?'Close room':'Leave room')),
       room.players.length<4&&!room.invited?h('div.box',null,h('b',null,'Invite a friend or a whole group'),friends.length?friends.map(invite):h('div.mute',null,'No friends or groups to invite.')):null].filter(Boolean))}
 
-  async function act(fn,args){
-    if(acting)return;acting=true;busy=true;idle();
-    const{error}=await net.sb.rpc(fn,{rid:room.id,expect:room.n,...args});acting=false;busy=false;if(dead)return;
-    if(error&&!/out of date/.test(error.message)){ui.say.textContent=problem(error);shown=''}
+  async function act(fn,args={}){
+    if(acting)return;acting=true;busy=true;idle();const mine=gen;
+    let shownMove=null;
+    const sent=net.sb.rpc(fn,{rid:room.id,expect:room.n,...args});
+    if(fn==='ludo_roll'){seatDie(g.turn);ui.cube.classList.add('spin')} // tumbles while the server picks the number
+    else{const next=R.copy(g),e=R.move(next,args.token);shownMove=play(e).then(()=>e)} // the move is already known
+    const[{error},e]=await Promise.all([sent,shownMove]);acting=false;busy=false;if(dead||mine!==gen)return;
+    ui.cube.classList.remove('spin');
+    if(e&&!error)seenN=Math.max(seenN,e.n);
+    if(error){shown='';if(!/out of date/.test(error.message))ui.say.textContent=problem(error)}
     sync()}
 
   const age=()=>Date.now()+offset-Date.parse(room.updated_at);
