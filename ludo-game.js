@@ -195,7 +195,7 @@ function mount(root,mode,net){
     const host=room.host===net.me,k=room.players.length,note=h('div.mute',{role:'status'});
     const start=bots=>async e=>{e.currentTarget.disabled=true;const{error}=await net.sb.rpc('ludo_start',{rid:room.id,bots});if(dead)return;if(error)note.textContent=problem(error);sync()};
     const invite=f=>h('button.ghost',{onclick:async e=>{const b=e.currentTarget;b.disabled=true;
-      const{error}=await net.sb.from('messages').insert({recipient:f.id,body:'🎲 Play Ludo with me! Room code: '+room.code});
+      const{error}=await net.sb.from('messages').insert({...(f.group?{group_id:f.id}:{recipient:f.id}),body:'🎲 Play Ludo with me! Room code: '+room.code});
       b.disabled=!error;b.textContent=(error?"Couldn't send to ":'Sent to ')+f.display_name}},'Invite '+f.display_name);
     const friends=net.friends().filter(f=>!room.players.includes(f.id));
     root.replaceChildren(...[back('Lobby','#game/ludo/online'),
@@ -206,7 +206,7 @@ function mount(root,mode,net){
         k===4?h('button.btn',{onclick:start(false)},'Start game'):
         [h('button.btn',{onclick:start(true)},'Start with '+(4-k)+(4-k>1?' bots':' bot')),h('button.btn',{onclick:start(false)},'Just us '+k+', no bots')],
         h('button.ghost.bad',{onclick:async()=>{await net.sb.rpc('ludo_leave',{rid:room.id});location.hash='game/ludo/online'}},host?'Close room':'Leave room')),
-      room.players.length<4&&!room.invited?h('div.box',null,h('b',null,'Invite a friend'),friends.length?friends.map(invite):h('div.mute',null,'No friends to invite.')):null].filter(Boolean))}
+      room.players.length<4&&!room.invited?h('div.box',null,h('b',null,'Invite a friend or a whole group'),friends.length?friends.map(invite):h('div.mute',null,'No friends or groups to invite.')):null].filter(Boolean))}
 
   async function act(fn,args){
     if(acting)return;acting=true;busy=true;idle();

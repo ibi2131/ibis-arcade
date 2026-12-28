@@ -220,7 +220,7 @@ function mount(root,mode,net){
     const host=room.host===net.me,k=room.players.length,note=h('div.mute',{role:'status'});
     total=Math.min(6,Math.max(total||k,k,2));
     const invite=f=>h('button.ghost',{onclick:async e=>{const b=e.currentTarget;b.disabled=true;
-      const{error}=await net.sb.from('messages').insert({recipient:f.id,body:'🃏 Play UNO with me! Room code: '+room.code});
+      const{error}=await net.sb.from('messages').insert({...(f.group?{group_id:f.id}:{recipient:f.id}),body:'🃏 Play UNO with me! Room code: '+room.code});
       b.disabled=!error;b.textContent=(error?"Couldn't send to ":'Sent to ')+f.display_name}},'Invite '+f.display_name);
     const friends=net.friends().filter(f=>!room.players.includes(f.id));
     const setupBox=h('div.un-set');
@@ -235,7 +235,7 @@ function mount(root,mode,net){
         !host?h('div.mute',null,'Waiting for the host to start.'):k<2?h('div.mute',null,'Waiting for at least one more person. To play alone, use Bots.'):null),
       host?h('div.box',null,setupBox):null,
       h('button.ghost.bad',{onclick:async()=>{await net.sb.rpc('uno_leave',{rid:room.id});location.hash='game/uno/online'}},host?'Close room':'Leave room'),
-      k<6&&!room.invited?h('div.box',null,h('b',null,'Invite a friend'),friends.length?friends.map(invite):h('div.mute',null,'No friends to invite.')):null].filter(Boolean))}
+      k<6&&!room.invited?h('div.box',null,h('b',null,'Invite a friend or a whole group'),friends.length?friends.map(invite):h('div.mute',null,'No friends or groups to invite.')):null].filter(Boolean))}
 
   async function send(fn,args){
     if(busy)return;busy=true;

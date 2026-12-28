@@ -95,7 +95,7 @@ function mount(root,mode,net){
   function waiting(){
     const host=room.host===net.me,k=room.players.length,note=h('div.mute',{role:'status'});
     const invite=f=>h('button.ghost',{type:'button',onclick:async e=>{const b=e.currentTarget;b.disabled=true;
-      const{error}=await net.sb.from('messages').insert({recipient:f.id,body:'🎨 Play Scribble with me! Room code: '+room.code});
+      const{error}=await net.sb.from('messages').insert({...(f.group?{group_id:f.id}:{recipient:f.id}),body:'🎨 Play Scribble with me! Room code: '+room.code});
       b.disabled=!error;b.textContent=(error?"Couldn't send to ":'Sent to ')+f.display_name}},'Invite '+f.display_name);
     const friends=net.friends().filter(f=>!room.players.includes(f.id));
     const picks=(key,list,suffix)=>{const row=h('div.sc-pick');const draw=()=>row.replaceChildren(...list.map(v=>h('button'+(settings[key]===v?'.on':''),{type:'button',onclick:()=>{settings[key]=v;draw()}},v+suffix)));draw();return row};
@@ -110,7 +110,7 @@ function mount(root,mode,net){
         h('button.btn',{type:'button',disabled:k<2,onclick:async e=>{e.currentTarget.disabled=true;const b=e.currentTarget;
           const{error}=await net.sb.rpc('scribble_start',{rid:room.id,rounds:settings.rounds,secs:settings.secs,words:settings.words});if(dead)return;if(error){note.textContent=problem(error);b.disabled=false}poke();sync()}},'Start game')):null,
       h('button.ghost.bad',{type:'button',onclick:async()=>{await net.sb.rpc('scribble_leave',{rid:room.id});location.hash='game/scribble/online'}},host?'Close room':'Leave room'),
-      k<8&&!room.invited?h('div.box',null,h('b',null,'Invite a friend'),friends.length?friends.map(invite):h('div.mute',null,'No friends to invite.')):null].filter(Boolean))}
+      k<8&&!room.invited?h('div.box',null,h('b',null,'Invite a friend or a whole group'),friends.length?friends.map(invite):h('div.mute',null,'No friends or groups to invite.')):null].filter(Boolean))}
 
   // ----- the game screen -----
   function layout(){

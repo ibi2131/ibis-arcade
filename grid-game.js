@@ -189,14 +189,14 @@ function mount(root,mode,net){
   function waiting(){
     const note=h('div.mute',{role:'status'});
     const invite=f=>h('button.ghost',{type:'button',onclick:async e=>{const b=e.currentTarget;b.disabled=true;
-      const{error}=await net.sb.from('messages').insert({recipient:f.id,body:G.invite+' Play '+G.name+' with me! Room code: '+room.code});
+      const{error}=await net.sb.from('messages').insert({...(f.group?{group_id:f.id}:{recipient:f.id}),body:G.invite+' Play '+G.name+' with me! Room code: '+room.code});
       b.disabled=!error;b.textContent=(error?"Couldn't send to ":'Sent to ')+f.display_name}},'Invite '+f.display_name);
     const friends=net.friends();
     root.replaceChildren(...[back('Lobby','#'+page+'/online'),
       h('div.box',{style:'text-align:center'},h('div.mute',null,'Room code'),h('b',{style:'font:700 2.6rem var(--disp);letter-spacing:.18em;user-select:all'},room.code),
         h('button.ghost',{type:'button',onclick:()=>navigator.clipboard.writeText(room.code).then(()=>{note.textContent='Copied.'},()=>{note.textContent='Long press the code to copy it.'})},'Copy code'),note,h('div.mute',null,'Waiting for your friend to join…')),
       h('button.ghost.bad',{type:'button',onclick:async()=>{await net.sb.rpc('grid_leave',{rid:room.id});location.hash=page+'/online'}},'Close room'),
-      room.invited?null:h('div.box',null,h('b',null,'Invite a friend'),friends.length?friends.map(invite):h('div.mute',null,'No friends to invite.'))].filter(Boolean))}
+      room.invited?null:h('div.box',null,h('b',null,'Invite a friend or a whole group'),friends.length?friends.map(invite):h('div.mute',null,'No friends or groups to invite.'))].filter(Boolean))}
 
   async function move(at){
     if(busy||!room||room.status!=='playing'||room.seats[room.turn]!==net.me)return;const i=landing(id,board,at);if(i<0)return;

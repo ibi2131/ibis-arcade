@@ -198,13 +198,13 @@ function mount(root,mode,net){
     const note=h('div.mute',{role:'status'});
     const copy=h('button.ghost',{onclick:()=>{navigator.clipboard.writeText(room.code).then(()=>{note.textContent='Copied.'},()=>{note.textContent='Long press the code to copy it.'})}},'Copy code');
     const invite=f=>h('button.ghost',{onclick:async e=>{const b=e.currentTarget;b.disabled=true;
-      const{error}=await net.sb.from('messages').insert({recipient:f.id,body:'♟ Play chess with me! Room code: '+room.code});
+      const{error}=await net.sb.from('messages').insert({...(f.group?{group_id:f.id}:{recipient:f.id}),body:'♟ Play chess with me! Room code: '+room.code});
       b.disabled=!error;b.textContent=error?"Couldn't send to "+f.display_name:'Sent to '+f.display_name}},'Invite '+f.display_name);
     root.replaceChildren(back('Lobby','#game/chess/online'),
       h('div.box',{style:'text-align:center'},h('div.mute',null,room.invited?'Waiting for '+who(room.invited)+' to accept':'Room code'),
         room.invited?null:h('b',{style:'font:700 2.6rem var(--disp);letter-spacing:.18em;user-select:all'},room.code),
         room.invited?null:copy,note,h('small.mute',null,'This screen starts the game by itself when they join.')),
-      room.invited?null:h('div.box',null,h('b',null,'Invite a friend'),net.friends().length?net.friends().map(invite):h('div.mute',null,'No friends added yet.')))}
+      room.invited?null:h('div.box',null,h('b',null,'Invite a friend or a whole group'),net.friends().length?net.friends().map(invite):h('div.mute',null,'No friends or groups yet.')))}
 
   const reasons={mate:'by checkmate',time:'on time',resign:'by resignation',stalemate:'by stalemate',material:'(not enough pieces to mate)',repetition:'by repetition',fifty:'by the fifty-move rule',agreed:'by agreement'};
   const rematchLabel=()=>room.next_room?'Join rematch':'Rematch';
