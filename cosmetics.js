@@ -89,13 +89,32 @@ const COLORS={pink:['Pink','#ff7fbf',200],cyan:['Cyan','#4fe3ff',200],lime:['Lim
 const TITLES={sweaty:['Sweaty 💦',150],goblin:['Chess Goblin',300],menace:['Certified Menace',400],brain:['Big Brain 🧠',400],clutch:['Clutch King',600],queen:['Clutch Queen',600],goat:['The GOAT 🐐',1500],royal:['Royalty 👑',2000]};
 const BOARDS={wood:['Wood','#f0d9b5','#b58863',400],ocean:['Ocean','#dcefff','#4f8fc9',400],forest:['Forest','#eef2d8','#6f9a55',400],candy:['Candy','#fff0f7','#ff86b6',500],midnight:['Midnight','#9aa3c7','#3b426b',500],gold:['Gold','#fff3c4','#c99a1e',1200]};
 
+// race car skins: [name, body, stripe or pattern, price]
+const CARS={taxi:['Taxi','#ffc61a','checks',200],police:['Police','#20242f','police',300],zebra:['Zebra','#f4f4f4','zebra',400],flames:['Flames 🔥','#1d1b26','flames',600],
+  shark:['Shark','#5f7f99','shark',600],galaxy:['Galaxy ✨','#3a1d6e','stars',900],ghost:['Ghost ✨','#e9f4ff','ghost',900],gold:['Solid Gold ✨','#ffd21f','shine',1800]};
+// a car seen from above, pointing up, on a 64x64 box. color is used when no skin is bought
+function carArt(k,color='#ff5d6c'){
+  const[,body,look]=Object.hasOwn(CARS,k||'')?CARS[k]:['',color,''];
+  const wheels=[[11,12],[45,12],[11,40],[45,40]].map(([x,y])=>`<rect x="${x}" y="${y}" width="8" height="13" rx="3" fill="#15161b"/>`).join('');
+  const extra={
+    checks:[0,1,2,3,4,5].map(i=>`<rect x="${20+i*4}" y="${i%2?41:45}" width="4" height="4" fill="#111"/>`).join('')+'<rect x="25" y="30" width="14" height="6" rx="2" fill="#fff" stroke="#111"/>',
+    police:'<path d="M16 24h32v18H16z" fill="#fff"/><rect x="22" y="31" width="10" height="6" fill="#2f6bff"/><rect x="32" y="31" width="10" height="6" fill="#ff3347"/>',
+    zebra:[12,22,32,42,50].map(y=>path(`M17 ${y}l14 5-14 2zM47 ${y+3}l-14 5 14 2z`,'#15161b')).join(''),
+    flames:path('M17 6Q22 24 25 14Q28 34 32 18Q36 34 39 14Q42 24 47 6Z','#ff7a1f')+path('M22 6Q25 18 28 11Q31 26 34 14Q38 22 42 6Z','#ffd23f'),
+    shark:path('M32 30l5 16h-10z','#3d5870')+path('M20 9l4 7 4-7 4 7 4-7 4 7 4-7','#fff')+circle(23,21,2.5,'#111')+circle(41,21,2.5,'#111'),
+    stars:[[23,10,1.6],[40,16,2.2],[28,44,2],[42,48,1.4],[22,52,1.8],[36,8,1.2]].map(([x,y,r])=>circle(x,y,r,'#fff')).join('')+circle(36,47,5,'#ff7ad9','opacity=".8"'),
+    ghost:circle(26,13,3,'#1d1b26')+circle(38,13,3,'#1d1b26')+oval(32,21,3,4,'#1d1b26'),
+    shine:path('M22 6l6 0-8 52-4-4z','#fff6c2','opacity=".85"')+path('M36 6h3l-8 52h-2z','#fff6c2','opacity=".7"')}[look]||line('M28 8v48M36 8v48','#ffffffaa',3);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">${wheels}<rect x="16" y="3" width="32" height="58" rx="13" fill="${body}" stroke="#0007" stroke-width="2"/>${extra}<path d="M21 25q11-6 22 0l-3 8H24z" fill="#8fd8ff" stroke="#123" stroke-width="1.2"/><path d="M23 48h18l2 6q-11 4-22 0z" fill="#8fd8ff" opacity=".85"/><circle cx="23" cy="6.500" r="2.500" fill="#fff6b0"/><circle cx="41" cy="6.500" r="2.500" fill="#fff6b0"/></svg>`}
+
 // database item prefix -> what it is. field is the column on profiles
 const KINDS={pet:{field:'pet',label:'Pets',items:ANIMALS,name:k=>ANIMALS[k][0],price:k=>ANIMALS[k][4]},
   theme:{field:'theme',label:'Themes',items:THEMES,name:k=>THEMES[k][0],price:k=>THEMES[k][3]},
   frame:{field:'frame',label:'Frames',items:FRAMES,name:k=>FRAMES[k][0],price:k=>FRAMES[k][1]},
   color:{field:'name_color',label:'Name colour',items:COLORS,name:k=>COLORS[k][0],price:k=>COLORS[k][2]},
   title:{field:'title',label:'Titles',items:TITLES,name:k=>TITLES[k][0],price:k=>TITLES[k][1]},
-  board:{field:'board',label:'Chess boards',items:BOARDS,name:k=>BOARDS[k][0],price:k=>BOARDS[k][3]}};
+  board:{field:'board',label:'Chess boards',items:BOARDS,name:k=>BOARDS[k][0],price:k=>BOARDS[k][3]},
+  car:{field:'car',label:'Race cars',items:CARS,name:k=>CARS[k][0],price:k=>CARS[k][3]}};
 
 const css=`
 .eye{transform-box:fill-box;transform-origin:center;animation:blink 4.2s infinite}
@@ -147,5 +166,5 @@ h2.nm.nm{display:flex}
 ${Object.entries(BOARDS).map(([k,[,l,d]])=>`[data-board=${k}]{--sqL:${l};--sqD:${d}}`).join('')}
 `;
 const style=document.createElement('style');style.textContent=css;document.head.append(style);
-window.IbiStyle={ANIMALS,THEMES,FRAMES,COLORS,TITLES,BOARDS,KINDS,rarity,art,petArt,free};
+window.IbiStyle={ANIMALS,THEMES,FRAMES,COLORS,TITLES,BOARDS,CARS,KINDS,rarity,art,petArt,free,carArt};
 })();

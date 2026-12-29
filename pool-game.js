@@ -2,6 +2,7 @@
 (()=>{
 const P=window.IbiPoolRules;if(!P)return;
 const{W,H,R}=P,M=34,PI=Math.PI;
+const LIMIT=30;
 const COLORS=['#f7f4ea','#f4c20d','#1f5fd0','#e0302f','#6a2ea8','#f4781f','#12884a','#8c1f2f','#141414'];
 const colorOf=i=>COLORS[i>8?i-8:i];
 const round=(v,k)=>Math.round(v*k)/k;
@@ -27,6 +28,9 @@ const css=`
 .pl-g{display:flex;gap:3px;align-items:center;min-height:15px;font-size:11px;color:var(--mute)}
 .pl-g i{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
 .pl-g i.st{background:linear-gradient(#fff 24%,var(--c) 24% 76%,#fff 76%)}
+.pl-time{position:relative;height:16px;border-radius:8px;background:var(--card);overflow:hidden;font:700 11px/16px var(--disp);text-align:center}
+.pl-time i{position:absolute;left:0;top:0;bottom:0;background:#2a9d74;transition:width .3s linear}.pl-time b{position:relative}
+.pl-time.low i{background:#e0394b}
 .pl-say{text-align:center;font-weight:700;min-height:1.4em;font-size:.95rem}
 .pl-play{display:flex;gap:8px;justify-content:center;align-items:stretch}
 .pl-side{width:46px;display:grid;grid-template-rows:auto 1fr auto auto;gap:8px;justify-items:center}
@@ -56,7 +60,7 @@ function mount(root,mode,net){
   let level='medium',callRule=true,count=2;
   let st=null,players=2,ui=null,anim=null,dirty=true,thinking=false;
   let aim={dx:1,dy:0},grab=null,dragged=false,power=0,spin={x:0,y:0},call=null,cuePos=null,dragCue=false,remote=null,sinking=[];
-  let room=null,n=0,shown='',syncing=false,again=false,busy=false,seen=0,lastAim=0;
+  let room=null,n=0,turnEnd=0,warned=0,skipAt=0,shown='',syncing=false,again=false,busy=false,seen=0,lastAim=0;
   const back=(label,href)=>h('a.ghost',{href},'← '+label);
   const later=(fn,ms)=>{clearTimeout(timer);timer=setTimeout(()=>{if(!dead)fn()},ms)};
 
@@ -75,7 +79,22 @@ function mount(root,mode,net){
     for(const i of P.legal(st)){const b=st.balls[i];if(!b)continue;const d=(b[0]-cx)**2+(b[1]-cy)**2;if(d<bd){bd=d;best=b}}
     if(st.brk)best=[750,H/2];
     if(best){const dx=best[0]-cx,dy=best[1]-cy,l=Math.hypot(dx,dy)||1;aim={dx:dx/l,dy:dy/l}}}
-  function newTurn(){power=0;spin={x:0,y:0};call=null;cuePos=null;remote=null;dragCue=false;grab=null;if(st&&!st.over)aimAtSomething();setPower(0);dot()}
+  function newTurn(){power=0;spin={x:0,y:0};call=null;cuePos=null;remote=null;dragCue=false;grab=null;if(st&&!st.over)aimAtSomething();setPower(0);dot();
+    // the clock starts when the balls stop; online it also allows for time already gone
+    const idle=online&&room?(room.idle||0)+(Date.now()-seen)/1000:0;turnEnd=Date.now()+1000*Math.max(3,Math.min(LIMIT,LIMIT+8-idle))}
+  function tick(){
+    if(!ui||!st)return;const running=!st.over&&!anim&&(!online||room.status==='playing')&&(online||mode==='local'||st.turn===0);
+    const left=Math.ceil((turnEnd-Date.now())/1000);
+    ui.time.hidden=!running;if(!running)return;
+    ui.time.firstChild.style.width=Math.max(0,Math.min(100,left/LIMIT*100))+'%';ui.time.lastChild.textContent=Math.max(0,left)+'s';
+    ui.time.classList.toggle('low',left<=8);
+    if(myTurn()&&left<=5&&left>0&&warned!==left){warned=left;sound('rail',.9)}
+    if(left>0)return;
+    if(online){ // your own phone gives up the turn; the others step in if it has gone quiet
+      const mine=st.turn===meSeat();if(busy||Date.now()<skipAt||(!mine&&left>-14))return;skipAt=Date.now()+3000;
+      ui.pulling=false;setPower(0);net.sb.rpc('pool_skip',{rid:room.id,expect:n}).then(()=>{if(!dead)sync()});return}
+    if(!myTurn())return;ui.pulling=false;closePad();
+    st={...st,turn:(st.turn+1)%players,hand:!st.brk,say:'Too slow!'+(st.brk?'':' Ball in hand.')};newTurn();step()}
 
   // ----- screen -----
   function layout(backLink,extra){
@@ -88,7 +107,8 @@ function mount(root,mode,net){
       const stop=()=>clearInterval(rep);return h('button.pl-nudge',{type:'button',ariaLabel:label,onpointerdown:()=>{stop();turn();rep=setInterval(turn,60)},onpointerup:stop,onpointerleave:stop,onpointercancel:stop},text)};
     const side=h('div.pl-side',null,spinBtn,track,nudge('Aim a little left',-1,'↺'),nudge('Aim a little right',1,'↻'));
     ui={plates,say,over,canvas,table,side,track,fill,knob,spinBtn,pad:null,tall:true,k:1};
-    root.replaceChildren(h('div.pl',null,h('div.pl-head',null,backLink,extra),h('div.pl-row',null,plates.map(p=>p.el)),say,h('div.pl-play',null,side,table),over));
+    const time=h('div.pl-time',{hidden:true},h('i'),h('b'));ui.time=time;
+    root.replaceChildren(h('div.pl',null,h('div.pl-head',null,backLink,extra),h('div.pl-row',null,plates.map(p=>p.el)),time,say,h('div.pl-play',null,side,table),over));
     canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
     track.addEventListener('pointerdown',e=>{if(!myTurn())return;track.setPointerCapture(e.pointerId);ui.pulling=true;pull(e)});
     track.addEventListener('pointermove',e=>{if(ui.pulling)pull(e)});
@@ -96,7 +116,7 @@ function mount(root,mode,net){
     track.addEventListener('pointercancel',()=>{ui.pulling=false;setPower(0)});
     resize()}
   function resize(){if(!ui)return;const c=ui.canvas,width=Math.min(root.clientWidth||360,760),tall=width<620;
-    const vw=(tall?H:W)+2*M,vh=(tall?W:H)+2*M,maxW=width-54,maxH=Math.max(340,innerHeight-(tall?245:220));
+    const vw=(tall?H:W)+2*M,vh=(tall?W:H)+2*M,maxW=width-54,maxH=Math.max(340,innerHeight-(tall?268:243));
     const w=Math.floor(Math.min(maxW,maxH*vw/vh)),ht=Math.floor(w*vh/vw),d=Math.min(3,devicePixelRatio||1);
     c.style.width=w+'px';c.style.height=ht+'px';c.width=Math.round(w*d);c.height=Math.round(ht*d);
     ui.tall=tall;ui.k=c.width/vw;ui.side.style.height=ht+'px';ui.track.style.setProperty('--full',ui.track.clientHeight+'px');dirty=true}
@@ -237,6 +257,7 @@ function mount(root,mode,net){
     if(sinking.length)dirty=true;
     if(dirty){dirty=false;draw()}}
   raf=requestAnimationFrame(frame);
+  const clock=setInterval(tick,250);
 
   function makeShot(p){return{dx:round(aim.dx,1e5),dy:round(aim.dy,1e5),p:round(Math.max(.05,p),1000),sx:spin.x,sy:spin.y,
     cue:st.hand||st.brk||!st.balls[0]?cueSpot():null,call:needCall()?call:null}}
@@ -249,6 +270,7 @@ function mount(root,mode,net){
     if(online){ // send it straight away, then watch it roll
       busy=true;const expect=n;n=expect+1;
       net.sb.rpc('pool_shot',{rid:room.id,expect,shot,after}).then(({error})=>{busy=false;if(dead)return;if(error){n=-1;shown=''}sync()})}
+    if(online){room.idle=0;seen=Date.now()}
     roll(before,shot,()=>{st=after;newTurn();if(st.over){sound('win',.8)}if(online){refresh();showOver();sync()}else step()})}
 
   // ----- bots and same screen -----
@@ -313,10 +335,7 @@ function mount(root,mode,net){
 
   function showOver(){
     if(!ui||!online||!st)return;
-    if(room.status!=='done'){const idle=(room.idle||0)+(Date.now()-seen)/1000,stuck=st.turn!==meSeat()&&idle>=90&&!anim&&!busy;
-      if(!stuck)return ui.over.replaceChildren();
-      if(ui.over.childElementCount)return;
-      return ui.over.replaceChildren(h('button.ghost',{type:'button',onclick:async e=>{e.currentTarget.disabled=true;await net.sb.rpc('pool_skip',{rid:room.id,expect:n});ui.over.replaceChildren();sync()}},"They're taking ages: take the turn"))}
+    if(room.status!=='done')return ui.over.replaceChildren();
     if(!st.over){const side=meSeat()%2;ui.say.textContent=room.winner===null?'Game closed.':room.winner===side?'The other side left. You win! 🎉':'Your side left the game.'}
     if(ui.over.childElementCount&&ui.over.dataset.done){ui.over.querySelector('.btn').textContent=room.next_room?'Join rematch':'Rematch';return}
     const won=room.winner===meSeat()%2,note=h('div.mute',null,room.coins_paid?(won?'+'+room.coins_paid+' coins and 1 point':players===4?'The other team gets '+room.coins_paid+' coins each':nameOf(room.winner)+' gets '+room.coins_paid+' coins'):'');
@@ -357,7 +376,7 @@ function mount(root,mode,net){
     poll=setInterval(()=>{if(!document.hidden){sync();if(ui&&st&&!anim)showOver()}},1500);sync()}
 
   if(online)startOnline();else setup();
-  return ()=>{dead=true;clearTimeout(timer);clearInterval(poll);cancelAnimationFrame(raf);removeEventListener('resize',resize);if(channel)net.sb.removeChannel(channel)};
+  return ()=>{dead=true;clearTimeout(timer);clearInterval(clock);clearInterval(poll);cancelAnimationFrame(raf);removeEventListener('resize',resize);if(channel)net.sb.removeChannel(channel)};
 }
 window.IbiPool={mount};
 })();

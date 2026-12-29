@@ -170,7 +170,7 @@ dialog[open]{display:grid;gap:10px;align-content:start;animation:morph .45s var(
 </div>
 <dialog id="modal"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
-<script src="cosmetics.js?v=1"></script>
+<script src="cosmetics.js?v=2"></script>
 <script src="chess-game.js?v=5"></script>
 <script src="ludo-rules.js?v=1"></script>
 <script src="ludo-game.js?v=4"></script>
@@ -179,10 +179,13 @@ dialog[open]{display:grid;gap:10px;align-content:start;animation:morph .45s var(
 <script src="grid-game.js?v=2"></script>
 <script src="scribble-game.js?v=2"></script>
 <script src="pool-rules.js?v=1"></script>
-<script src="pool-game.js?v=2"></script>
+<script src="pool-game.js?v=3"></script>
 <script src="duel.js?v=1"></script>
 <script src="checkers-game.js?v=1"></script>
-<script src="battleship-game.js?v=1"></script>
+<script src="battleship-game.js?v=2"></script>
+<script src="air-game.js?v=1"></script>
+<script src="race-tracks.js?v=1"></script>
+<script src="race-game.js?v=1"></script>
 <script src="emotes.js?v=1"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -233,6 +236,7 @@ function itemArt(kind,k){
   if(kind==='frame')return avatar({display_name:me.display_name,avatar_url:me.avatar_url,frame:k});
   if(kind==='color')return nm({display_name:'Aa Name',name_color:k});
   if(kind==='title')return h('span.ttl',null,TITLES[k][0]);
+  if(kind==='car')return picture('span.art',window.IbiStyle.carArt(k));
   const b=h('span.mini-board');for(let i=0;i<16;i++){const q=h('i');q.style.background=BOARDS[k][(i+(i>>2))%2?2:1];b.append(q)}return b}
 
 function ask(title,text,yes,run){const d=$('modal'),err=h('div.bad.note');
@@ -376,7 +380,7 @@ async function fillChat(){const box=$('msgs');if(!box)return;const id=box.datase
   if(isGroup&&gunread[id]){await sb.rpc('read_group',{gid:id});delete gunread[id];badges();fillSide()}}
 
 // a game invite message gets a join button
-const invite=body=>{const m=/^(♟|🎲|🃏|❌|🔴|🎨|🎱|👑|🚢) .*Room code: ([A-Z0-9]{5})$/u.exec(body);return m?h('a.ghost',{href:`#game/${{'♟':'chess','🎲':'ludo','🃏':'uno','❌':'tic-tac-toe','🔴':'connect-four','🎨':'scribble','🎱':'8-ball-pool','👑':'checkers','🚢':'battleship'}[m[1]]}/online/join-${m[2]}`,style:'display:inline-block;margin-top:6px'},'Join game'):null};
+const invite=body=>{const m=/^(♟|🎲|🃏|❌|🔴|🎨|🎱|👑|🚢|🏒|🏁) .*Room code: ([A-Z0-9]{5})$/u.exec(body);return m?h('a.ghost',{href:`#game/${{'♟':'chess','🎲':'ludo','🃏':'uno','❌':'tic-tac-toe','🔴':'connect-four','🎨':'scribble','🎱':'8-ball-pool','👑':'checkers','🚢':'battleship','🏒':'air-hockey','🏁':'racing-duel'}[m[1]]}/online/join-${m[2]}`,style:'display:inline-block;margin-top:6px'},'Join game'):null};
 const groupIcon=g=>{const a=h('span.av',null,g.name[0].toUpperCase());a.style.background=colour(g.name);return a};
 const friendList=()=>friends.filter(f=>f.status==='accepted'&&other(f)).map(other);
 // who you can send a game invite to: your group chats first, then friends
@@ -439,7 +443,7 @@ function gameView(s,sub,room){const g=GAMES.find(g=>slug(g[0])===s);if(!g)return
     if(!window.IbiChess)return page(h('a.ghost',{href:'#game/chess'},'← Chess'),h('div.box',null,'Chess file is missing. Upload chess-game.js next to index.html.'));
     const root=h('div');page(root);leaveGame=withEmotes(window.IbiChess.mount(root,sub==='bots'?'bot':sub,{sb,room,me:me.id,people:()=>people,friends:inviteList}),sub,room);return}
   const mode=(t,d,link)=>link?h('a.mode',{href:link},h('b',null,t),h('div.mute',null,d)):h('button.mode',{disabled:true},h('b',null,t),h('div.mute',null,d+' · not built yet'));
-  const chess=s==='chess',ludo=s==='ludo',uno=s==='uno',grid=s==='tic-tac-toe'||s==='connect-four',duel=s==='checkers'||s==='battleship',ready=chess||ludo||uno||grid||duel||s==='8-ball-pool';
+  const chess=s==='chess',ludo=s==='ludo',uno=s==='uno',grid=s==='tic-tac-toe'||s==='connect-four',duel=s==='checkers'||s==='battleship',ready=chess||ludo||uno||grid||duel||s==='8-ball-pool'||s==='air-hockey'||s==='racing-duel';
   const playing=sub==='bots'||sub==='local'||sub==='online';
   if(s==='scribble'&&playing){
     if(!window.IbiScribble)return page(h('a.ghost',{href:'#game/scribble'},'← Scribble'),h('div.box',null,'Game file is missing. Upload scribble-game.js next to index.html.'));
@@ -447,6 +451,12 @@ function gameView(s,sub,room){const g=GAMES.find(g=>slug(g[0])===s);if(!g)return
   if(s==='8-ball-pool'&&playing){
     if(!window.IbiPool)return page(h('a.ghost',{href:'#game/8-ball-pool'},'← 8 Ball Pool'),h('div.box',null,'Pool files are missing. Upload pool-rules.js and pool-game.js next to index.html.'));
     const root=h('div');page(root);leaveGame=withEmotes(window.IbiPool.mount(root,sub,{sb,room,me:me.id,people:()=>people,friends:inviteList}),sub,room);return}
+  if(s==='air-hockey'&&playing){
+    if(!window.IbiAir)return page(h('a.ghost',{href:'#game/air-hockey'},'← Air Hockey'),h('div.box',null,'Game files are missing. Upload duel.js and air-game.js next to index.html.'));
+    const root=h('div');page(root);leaveGame=withEmotes(window.IbiAir.mount(root,sub,{sb,room,me:me.id,people:()=>people,friends:inviteList}),sub,room);return}
+  if(s==='racing-duel'&&playing){
+    if(!window.IbiRace)return page(h('a.ghost',{href:'#game/racing-duel'},'← Racing Duel'),h('div.box',null,'Game files are missing. Upload race-tracks.js, race-game.js and duel.js next to index.html.'));
+    const root=h('div');page(root);leaveGame=withEmotes(window.IbiRace.mount(root,sub,{sb,room,me:me.id,car:me.car,people:()=>people,friends:inviteList}),sub,room);return}
   if(duel&&playing){
     const mod=s==='checkers'?window.IbiCheckers:window.IbiBattleship;
     if(!mod)return page(h('a.ghost',{href:'#game/'+s},'← '+g[0]),h('div.box',null,'Game files are missing. Upload duel.js and '+s+'-game.js next to index.html.'));
@@ -461,7 +471,7 @@ function gameView(s,sub,room){const g=GAMES.find(g=>slug(g[0])===s);if(!g)return
     if(!window.IbiUno||!window.IbiUnoRules)return page(h('a.ghost',{href:'#game/uno'},'← UNO'),h('div.box',null,'UNO files are missing. Upload uno-rules.js and uno-game.js next to index.html.'));
     const root=h('div');page(root);leaveGame=withEmotes(window.IbiUno.mount(root,sub,{sb,room,me:me.id,people:()=>people,friends:inviteList,name:p=>nm(p,'span')}),sub,room);return}
   page(h('a.ghost',{href:'#games'},'← Games'),h('div',{style:'display:flex;gap:14px;align-items:center;margin-top:16px'},gameIcon(g[0]),h('div',null,h('h2',null,g[0]),h('div.mute',null,g[1]))),
-    h('div.modes',null,s==='scribble'?mode('Online','2 to 8 players, room codes and friends','#game/scribble/online'):[mode('Online','Room codes and friends',ready&&'#game/'+s+'/online'),mode('Bots','Play the computer',ready&&'#game/'+s+'/bots'),mode('Same screen',grid||duel?'Two players, one phone':uno?'Up to six players, one phone':s==='8-ball-pool'?'1 vs 1 or 2 vs 2, one phone':ludo?'Up to four players, one phone':'Two players, one phone',ready&&'#game/'+s+'/local')]))}
+    h('div.modes',null,s==='scribble'?mode('Online','2 to 8 players, room codes and friends','#game/scribble/online'):[mode('Online','Room codes and friends',ready&&'#game/'+s+'/online'),mode('Bots','Play the computer',ready&&'#game/'+s+'/bots'),mode('Same screen',grid||duel?'Two players, one phone':uno?'Up to six players, one phone':s==='racing-duel'?'Two players, one phone':s==='8-ball-pool'||s==='air-hockey'?'1 vs 1 or 2 vs 2, one phone':ludo?'Up to four players, one phone':'Two players, one phone',ready&&'#game/'+s+'/local')]))}
 
 // ---------- leaderboards ----------
 async function ranksView(){const mine=nonce,list=h('div',null,h('div.mute',null,'Loading...'));
@@ -483,7 +493,7 @@ function meView(){
   const cost=(kind,k)=>k&&has(KINDS[kind].items,k)?KINDS[kind].price(k):0;
   const locked=(kind,k)=>!admin&&cost(kind,k)>0&&!owned.has(kind+':'+k);
   const wanted=()=>Object.keys(KINDS).filter(kind=>locked(kind,draft[KINDS[kind].field]));
-  const look=()=>({theme:draft.theme,pet:draft.pet||null,frame:draft.frame||null,name_color:draft.name_color||null,title:draft.title||null,board:draft.board||null,avatar_url:draft.avatar_url||null});
+  const look=()=>({theme:draft.theme,pet:draft.pet||null,frame:draft.frame||null,name_color:draft.name_color||null,title:draft.title||null,board:draft.board||null,car:draft.car||null,avatar_url:draft.avatar_url||null});
   const draw=()=>{preview.replaceChildren(card(draft));paint()};
   function tile(on,label,sub,node,choose){return h('button.item'+(on?'.on':''),{type:'button',ariaPressed:String(on),onclick:choose},node,h('span',null,label),sub?h('small',null,sub):null)}
   function paint(){
@@ -493,7 +503,7 @@ function meView(){
       avatar({display_name:draft.display_name||'?',avatar_url:k}),()=>{draft.avatar_url=k;draw()}));
     else{const cat=KINDS[shopTab],field=cat.field,none=shopTab!=='theme'&&shopTab!=='emote';
       tiles=[...(none?[null]:[]),...Object.keys(cat.items)].map(k=>{const on=(draft[field]||null)===k,price=cost(shopTab,k);
-        return tile(on,k?cat.name(k):shopTab==='board'?'Classic':'None',!k||!price?'Free':admin||owned.has(shopTab+':'+k)?'Owned':'🔒 '+price,
+        return tile(on,k?cat.name(k):shopTab==='board'||shopTab==='car'?'Classic':'None',!k||!price?'Free':admin||owned.has(shopTab+':'+k)?'Owned':'🔒 '+price,
           k?itemArt(shopTab,k):h('span.mute',null,'—'),()=>{draft[field]=k;draw()})})}
     const buys=wanted().map(kind=>{const cat=KINDS[kind],k=draft[cat.field],price=cost(kind,k),short=price-(me.coins||0);
       return h('button.btn',{type:'button',disabled:short>0,onclick:async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to buy';return}

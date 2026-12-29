@@ -52,6 +52,24 @@ const style=document.createElement('style');style.textContent=`
 .bs-fleet{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:center;font-size:11px;color:var(--mute)}
 .bs-fleet s{color:var(--bad)}
 .bs-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+@keyframes bs-fall{from{transform:translate(-50%,-50%) translateY(-900%) scale(2.2)}to{transform:translate(-50%,-50%) scale(.8)}}
+.bs-fx{position:absolute;width:10%;height:10%;pointer-events:none;z-index:6}
+.bs-fx i{position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%)}
+.bs-shell{width:42%;height:60%;background:radial-gradient(circle at 35% 30%,#9aa3ad,#15181c 70%);box-shadow:0 0 6px #000;animation:bs-fall .5s cubic-bezier(.5,0,1,1) forwards}
+.bs-ring{width:40%;height:40%;border:3px solid #e8f6ff;animation:bs-ring .8s ease-out forwards}
+@keyframes bs-ring{to{width:340%;height:340%;opacity:0;border-width:1px}}
+.bs-drop{width:22%;height:22%;background:#dff3ff;animation:bs-fly .75s cubic-bezier(.2,.7,.6,1) forwards}
+.bs-spark{width:26%;height:26%;background:#ffb020;box-shadow:0 0 8px #ff5a1f;animation:bs-fly .7s ease-out forwards}
+.bs-smoke{width:60%;height:60%;background:#3a3f46cc;animation:bs-smoke 1.3s ease-out forwards}
+.bs-flash{width:80%;height:80%;background:radial-gradient(#fff,#ffd34d 35%,#ff5a1f 60%,transparent 72%);animation:bs-flash .5s ease-out forwards}
+@keyframes bs-fly{60%{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y)))}to{transform:translate(calc(-50% + var(--x)*1.3),calc(-50% + var(--y) + 220%)) scale(.3);opacity:0}}
+@keyframes bs-smoke{to{transform:translate(-50%,-220%) scale(2.4);opacity:0}}
+@keyframes bs-flash{from{transform:translate(-50%,-50%) scale(.3)}to{transform:translate(-50%,-50%) scale(3.6);opacity:0}}
+.bs-sea>button.pending::after,.bs-ship.pending{display:none}
+.bs-sea.quake{animation:bs-quake .45s}
+@keyframes bs-quake{20%{transform:translate(-7px,4px)}40%{transform:translate(6px,-5px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(3px,3px)}}
+.bs-ship.sinking{animation:bs-sink 1.8s ease-in}
+@keyframes bs-sink{0%{opacity:1;filter:brightness(1.8)}15%{transform:translateX(-4%) rotate(-3deg)}30%{transform:translateX(4%) rotate(3deg)}45%{transform:translateX(-3%) rotate(-5deg);filter:brightness(1)}75%{transform:scale(.8) rotate(9deg);opacity:.35}100%{transform:none;opacity:1}}
 `;document.head.append(style);
 
 // one sea: ships that may be seen, shots that landed, and a tap handler
@@ -63,7 +81,7 @@ function sea({small,fleet,sunk=[],shots='',last=-1,onFire,onFleet}){
   const ships=new Map((fleet||[]).map((code,i)=>[i,code]));for(const[i,code]of sunk)ships.set(i,code);
   for(const[i,code]of ships){const down=code&1,at=code>>1,len=SHIPS[i];
     const s=h('div.bs-ship.'+(down?'down':'across')+(sunk.some(k=>k[0]===i)?'.sunk':''),null,h('i'));
-    s.style.left=(at%10)*10+'%';s.style.top=(at/10|0)*10+'%';s.style.width=(down?10:len*10)+'%';s.style.height=(down?len*10:10)+'%';el.append(s)}
+    s.dataset.i=i;s.style.left=(at%10)*10+'%';s.style.top=(at/10|0)*10+'%';s.style.width=(down?10:len*10)+'%';s.style.height=(down?len*10:10)+'%';el.append(s)}
   return el}
 const fleetList=sunk=>h('div.bs-fleet',null,NAMES.map((n,i)=>h(sunk.some(s=>s[0]===i)?'s':'span',null,n+' '+SHIPS[i])));
 
@@ -91,16 +109,46 @@ function placer(area,title,done){
         h('button.btn',{type:'button',onclick:()=>done(fleet)},'Ready'))))};
   draw()}
 
-const splash=(hit,sunk)=>{if(sunk){beep(150,.5,'sawtooth')}else if(hit)beep(120,.25,'square');else beep(700,.12,'sine')};
+let ac,noise;
+function audio(){try{ac||=new AudioContext();if(ac.state==='suspended')ac.resume();
+  if(!noise){noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}}catch{}return ac}
+addEventListener('pointerdown',audio,{passive:true}); // phones only allow sound after a touch
+// filtered noise for blasts and water, a falling tone for the thud
+function burst(at,len,vol,type,from,to){const t=ac.currentTime+at,src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();src.buffer=noise;f.type=type;
+  f.frequency.setValueAtTime(from,t);f.frequency.exponentialRampToValueAtTime(to,t+len);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(vol,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+len);
+  src.connect(f).connect(g).connect(ac.destination);src.start(t,Math.random()*.5);src.stop(t+len+.05)}
+function thud(at,len,vol,from,to){const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+len);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len+.05)}
+const SOUNDS={
+  cannon(){thud(0,.35,.8,170,38);burst(0,.3,.7,'lowpass',1800,90)},
+  miss(){thud(0,.45,.8,110,32);burst(0,.75,.55,'bandpass',1500,280);burst(.12,.6,.25,'highpass',2500,900)},
+  hit(){thud(0,.7,1,130,28);burst(0,.8,.9,'lowpass',2600,60);burst(.05,.25,.4,'highpass',3000,1200)},
+  sunk(){SOUNDS.hit();thud(.28,.9,.9,100,25);burst(.28,1,.8,'lowpass',1400,50);burst(.6,1.6,.6,'lowpass',500,40);for(let i=0;i<9;i++)thud(.9+i*.11,.09,.18,180+Math.random()*260,420+Math.random()*300)}};
+const sound=k=>{if(audio()&&noise)try{SOUNDS[k]()}catch{}};
+const FALL=500,settle={miss:700,hit:800,sunk:1600};
+// a shell drops on a square, then water or fire, and a sinking ship if that was the last part
+function strike(seaEl,x,kind,ship){
+  const cell=seaEl?.children[x];if(!cell)return;cell.classList.add('pending');
+  const hull=ship!=null&&seaEl.querySelector('.bs-ship[data-i="'+ship+'"]'),own=hull&&!seaEl.dataset.foe;
+  if(hull){if(own)hull.classList.remove('sunk');else hull.classList.add('pending')}
+  const fx=h('div.bs-fx'),bit=(cls,style)=>{const e=h('i.'+cls);for(const k in style)e.style.setProperty(k,style[k]);fx.append(e)};
+  fx.style.left=(x%10)*10+'%';fx.style.top=(x/10|0)*10+'%';bit('bs-shell');seaEl.append(fx);sound('cannon');
+  setTimeout(()=>{
+    if(!seaEl.isConnected)return;fx.replaceChildren();cell.classList.remove('pending');
+    if(hull){hull.classList.remove('pending');hull.classList.add('sunk','sinking')}
+    const boom=kind!=='miss',n=kind==='sunk'?18:11;
+    if(boom){bit('bs-flash');bit('bs-smoke');seaEl.classList.add('quake')}else{bit('bs-ring');setTimeout(()=>bit('bs-ring'),140)}
+    for(let i=0;i<n;i++){const a=i/n*Math.PI*2+Math.random()*.5,d=90+Math.random()*(kind==='sunk'?230:130);bit(boom?'bs-spark':'bs-drop',{'--x':Math.cos(a)*d+'%','--y':(Math.sin(a)*d-(boom?0:110))+'%'})}
+    sound(kind);try{navigator.vibrate?.(kind==='sunk'?[120,60,220]:kind==='hit'?110:30)}catch{}
+    setTimeout(()=>{fx.remove();seaEl.classList.remove('quake')},1350)
+  },FALL)}
 const said=(who,hit,sunk)=>sunk!=null?who+' sank the '+NAMES[sunk]+'!':hit?who+' hit something!':who+' missed.';
 // the two seas: the one being shot at is big, your own is small
 function battle(area,{fleet,theirFleet,mine,theirs,sunkMine,sunkTheirs,last,onFire,owner,target}){
-  area.replaceChildren(h('div.bs',null,
-    h('div.bs-label',null,target),
-    sea({shots:mine,sunk:sunkTheirs,fleet:theirFleet,onFire,last:last?.side===0?last.x:-1}),
-    fleetList(sunkTheirs),
-    h('div.bs-label',null,owner),
-    sea({small:true,fleet,shots:theirs,sunk:sunkMine,last:last?.side===1?last.x:-1})))}
+  const big=sea({shots:mine,sunk:sunkTheirs,fleet:theirFleet,onFire,last:last?.side===0?last.x:-1}),small=sea({small:true,fleet,shots:theirs,sunk:sunkMine,last:last?.side===1?last.x:-1});
+  big.dataset.foe='1';
+  area.replaceChildren(h('div.bs',null,h('div.bs-label',null,target),big,fleetList(sunkTheirs),h('div.bs-label',null,owner),small));
+  return{big,small}}
 
 function solo(api){
   const bot=api.mode==='bots';
@@ -109,24 +157,32 @@ function solo(api){
   const info=()=>[0,1].map(s=>5-sunkList(fleets[s]||[],shots[1-s]).length+' ships left');
   const cover=(who,then)=>{api.plates(names,info(),-1);api.say('');
     api.area.replaceChildren(h('div.box',{style:'text-align:center'},h('h2',null,'Pass the phone to '+names[who]),h('div.mute',null,'No peeking!'),h('button.btn',{type:'button',onclick:then},"I'm "+names[who])))};
-  function show(side,canFire){ // side is whose eyes are on the screen
+  let locked=false;
+  function show(side,canFire,inFlight){ // side is whose eyes are on the screen
     const foe=1-side;
-    battle(api.area,{fleet:fleets[side],theirFleet:over!==null?fleets[foe]:null,mine:shots[side],theirs:shots[foe],sunkTheirs:sunkList(fleets[foe],shots[side]),
-      sunkMine:sunkList(fleets[side],shots[foe]),last:last&&{side:last.by===side?0:1,x:last.x},onFire:canFire?x=>fire(side,x):null,
+    const seas=battle(api.area,{fleet:fleets[side],theirFleet:over!==null?fleets[foe]:null,mine:shots[side],theirs:shots[foe],sunkTheirs:sunkList(fleets[foe],shots[side]),
+      sunkMine:sunkList(fleets[side],shots[foe]),last:last&&{side:last.by===side?0:1,x:last.x},onFire:canFire?x=>{if(!locked)fire(side,x)}:null,
       owner:bot?'Your fleet':names[side]+"'s fleet",target:bot?"Bot's waters: tap to fire":names[foe]+"'s waters"+(canFire?': tap to fire':'')});
-    api.plates(names,info(),over!==null?over:turn)}
+    if(!inFlight)api.plates(names,info(),over!==null?over:turn);return seas}
   function fire(side,x){
     const foe=1-side,before=sunkList(fleets[foe],shots[side]).length,hit=shipAt(fleets[foe],x)>=0;
     shots[side]=shots[side].slice(0,x)+(hit?'x':'o')+shots[side].slice(x+1);last={by:side,x};
-    const now=sunkList(fleets[foe],shots[side]),sunk=now.length>before?shipAt(fleets[foe],x):null;splash(hit,sunk!==null);
-    const who=bot?names[side]:names[side];
-    if(beaten(fleets[foe],shots[side])){over=side;show(bot?0:side,false);api.say(who==='You'?'You sank the whole fleet. You win! 🎉':who+' wins! 🎉');beep(900,.3);
-      api.over.replaceChildren(h('button.btn',{type:'button',onclick:api.again},'Play again'));return}
-    turn=foe;
-    if(bot){show(0,false);api.say(said(who,hit,sunk)+(side===0?' Bot is aiming…':''));
-      if(side===0)api.later(()=>fire(1,choose(shots[1],sunkList(fleets[0],shots[1]),api.level)),900);
-      else api.later(()=>{show(0,true);api.say(said('Bot',hit,sunk)+' Your turn.')},10)}
-    else{show(side,false);api.say(said(who,hit,sunk));api.later(()=>cover(foe,()=>{show(foe,true);api.say(said(names[side],hit,sunk)+' Your shot.')}),1500)}}
+    const now=sunkList(fleets[foe],shots[side]),sunk=now.length>before?shipAt(fleets[foe],x):null,kind=sunk!==null?'sunk':hit?'hit':'miss';
+    const who=names[side],won=beaten(fleets[foe],shots[side]);locked=true;
+    turn=hit?side:foe;if(won)over=side;
+    const eyes=bot?0:side,seas=show(eyes,false,true);
+    strike(side===eyes?seas.big:seas.small,x,kind,sunk);api.say(bot&&side===1?'Bot fires…':'Fire!');
+    api.later(()=>{
+      locked=false;api.plates(names,info(),over!==null?over:turn);
+      if(won){api.say(who==='You'?'You sank the whole fleet. You win! 🎉':who+' wins! 🎉');beep(900,.3);
+        api.over.replaceChildren(h('button.btn',{type:'button',onclick:api.again},'Play again'));return}
+      const text=said(who,hit,sunk);
+      if(bot){
+        if(turn===0){show(0,true);api.say(text+(side===0?' Shoot again.':' Your turn.'))}
+        else{show(0,false);api.say(text+(side===1?' Bot goes again…':' Bot is aiming…'));api.later(()=>fire(1,choose(shots[1],sunkList(fleets[0],shots[1]),api.level)),700)}}
+      else if(hit){show(side,true);api.say(text+' Shoot again.')}
+      else{show(side,false);api.say(text);api.later(()=>cover(foe,()=>{show(foe,true);api.say(said(names[side],hit,sunk)+' Your shot.')}),1500)}
+    },FALL+settle[kind])}
   function ready(){turn=bot?0:Math.random()*2|0;
     if(bot){show(0,true);api.say('Fire when ready!')}else cover(turn,()=>{show(turn,true);api.say('You shoot first.')})}
   api.plates(names,['Placing ships','Placing ships'],-1);
@@ -134,30 +190,38 @@ function solo(api){
   else cover(0,()=>{api.say('');placer(api.area,'Player 1, place your fleet',f=>{fleets[0]=f;cover(1,()=>{api.say('');placer(api.area,'Player 2, place your fleet',g=>{fleets[1]=g;ready()})})})})}
 
 function online(api){
-  let placing=false,sending=false,key='',seen=-1,latest=null;
+  let placing=false,sending=false,key='',seen=-1,latest=null,locked=false;
   function paint(){
     const room=latest,me=api.seat(),foe=1-me,names=api.names(),done=room.status==='done';
     const ready=room.ready,shots=[room.board.slice(0,100),room.board.slice(100)];
     const left=s=>ready[s]?5-room.sunk[s].length+' ships left':'Placing ships';
-    api.plates(names,[left(0),left(1)],done?(room.winner??-1):ready[0]&&ready[1]?room.turn:-1,room.seats);
+    // the ship count waits for the shell to land
+    if(!locked&&!(room.n&&seen>=0&&room.n!==seen))api.plates(names,[left(0),left(1)],done?(room.winner??-1):ready[0]&&ready[1]?room.turn:-1,room.seats);
     if(!room.mine&&!done){if(!placing){placing=true;api.say(ready[foe]?names[foe]+' is ready and waiting.':'');
         placer(api.area,'Place your fleet',async f=>{const{error}=await api.sb.rpc('bs_place',{rid:room.id,ships:f});if(api.dead())return;if(error)api.say("Couldn't send your fleet. Press Ready again.");api.sync()})}
       return api.finish()}
     placing=false;
     const mineTurn=!done&&ready[0]&&ready[1]&&room.turn===me&&!sending;
     const k=[room.board,room.status,room.turn,ready.join(),sending].join();
-    if(k!==key){key=k;
-      battle(api.area,{fleet:room.mine,theirFleet:done?room.fleets?.[foe]:null,mine:shots[me],theirs:shots[foe],sunkTheirs:room.sunk[foe],sunkMine:room.sunk[me],
-        last:room.n?{side:room.turn===me?1:0,x:room.last}:null,
-        onFire:mineTurn?async x=>{sending=true;key='';paint();const{error}=await api.sb.rpc('bs_fire',{rid:room.id,expect:latest.n,cell:x});sending=false;if(api.dead())return;key='';await api.sync()}:null,
+    // a shot in flight is left alone until it lands
+    if(k!==key&&!locked){key=k;
+      const by=room.n?room.path?.[0]??1-room.turn:null;
+      const seas=battle(api.area,{fleet:room.mine,theirFleet:done?room.fleets?.[foe]:null,mine:shots[me],theirs:shots[foe],sunkTheirs:room.sunk[foe],sunkMine:room.sunk[me],
+        last:room.n?{side:by===me?0:1,x:room.last}:null,
+        onFire:mineTurn?async x=>{if(locked)return;sending=true;key='';paint();const{error}=await api.sb.rpc('bs_fire',{rid:room.id,expect:latest.n,cell:x});sending=false;if(api.dead())return;key='';await api.sync()}:null,
         owner:'Your fleet',target:names[foe]+"'s waters"+(mineTurn?': tap to fire':'')});
       // tell both players what the last shot did
-      let text='';
-      if(room.n){const by=room.turn===me?foe:me,hit=shots[by][room.last]==='x';
-        const sunk=room.sunk[1-by].find(([i,code])=>cells(code,SHIPS[i]).includes(room.last));
-        text=said(by===me?'You':names[by],hit,sunk?sunk[0]:null)+' ';if(room.n!==seen){if(seen>=0)splash(hit,!!sunk);seen=room.n}}else seen=0;
-      api.say(done?api.result():!(ready[0]&&ready[1])?'Waiting for '+names[foe]+' to place their ships…':text+(room.turn===me?'Your shot.':names[foe]+' is aiming…'))}
-    api.finish()}
+      const tell=()=>{let text='';
+        if(room.n){const hit=shots[by][room.last]==='x',sunk=room.sunk[1-by].find(([i,code])=>cells(code,SHIPS[i]).includes(room.last));
+          text=said(by===me?'You':names[by],hit,sunk?sunk[0]:null)+' '}
+        api.say(done?api.result():!(ready[0]&&ready[1])?'Waiting for '+names[foe]+' to place their ships…':text+(room.turn===me?(by===me?'Shoot again.':'Your shot.'):by===foe?names[foe]+' goes again…':names[foe]+' is aiming…'));
+        api.finish()};
+      if(room.n&&seen>=0&&room.n!==seen){seen=room.n;
+        const hit=shots[by][room.last]==='x',sunk=room.sunk[1-by].find(([i,code])=>cells(code,SHIPS[i]).includes(room.last)),kind=sunk?'sunk':hit?'hit':'miss';
+        locked=true;api.say(by===me?'Fire!':names[by]+' fires…');strike(by===me?seas.big:seas.small,room.last,kind,sunk?sunk[0]:null);
+        api.later(()=>{locked=false;key='';paint()},FALL+settle[kind]);key=k;return}
+      seen=room.n;tell()}
+    else if(!locked)api.finish()}
   return{update(room){latest=room;paint()}}}
 
 window.IbiBattleship={rules:Rules,mount:(root,mode,net)=>window.IbiDuel.mount(root,mode,net,
