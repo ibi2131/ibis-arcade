@@ -239,7 +239,7 @@ function mount(root,mode,net){
     function peer(i){
       peers.get(i)?.pc.close();
       if(!window.RTCPeerConnection)return null;
-      const pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]}),p={pc,dc:null};peers.set(i,p);
+      const pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},...(window.IbiIce||[])]}),p={pc,dc:null};peers.set(i,p);
       const use=dc=>{p.dc=dc;dc.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.f===i){receive(d);if(d.s>confirmed)confirmed=d.s}}catch{}}};
       if(me<i)use(pc.createDataChannel('ah',{ordered:false,maxRetransmits:0}));else pc.ondatachannel=e=>use(e.channel);
       return p}
@@ -298,7 +298,7 @@ function mount(root,mode,net){
       if(!finished){
         if(waitingFor!==null){const gone=now-Math.max(heard[waitingFor],since);t.say('Waiting for '+nameOf(waitingFor)+'…');
           if(gone>15000&&!t.over.childElementCount)t.over.replaceChildren(h('button.ghost',{type:'button',onclick:()=>net.sb.rpc('air_leave',{rid:room.id,gone:true}).then(()=>sync())},'They left. Close the game (no winner)'))}
-        else{if(t.over.childElementCount)t.over.replaceChildren();t.say(slow?'📡 Relay connection (a bit laggy)':'⚡ Direct connection')}}
+        else{if(t.over.childElementCount)t.over.replaceChildren();t.say(slow?'📡 Relay connection (a bit laggy)':'⚡ Fast connection')}}
       t.draw(finished||reporting||now<pause-600?null:puck,flash&&now<flash.until?flash:null)};
     raf=requestAnimationFrame(frame);link.update()}
 

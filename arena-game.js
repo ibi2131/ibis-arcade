@@ -316,7 +316,7 @@ function mountArena(G,root,mode,net){
           else{const m=myInput(),text=JSON.stringify(m);if(text!==lastSent||quietAcc>.5){lastSent=text;quietAcc=0;channel.send({type:'broadcast',event:'d',payload:{...m,q:Math.round(performance.timeOrigin+now)}})}}}
         else if(s.over&&relayAcc>=1/8){relayAcc=0;relays++}
         if(host&&saveAcc>=1){saveAcc=0;try{sessionStorage.setItem(key,JSON.stringify(s))}catch{}}
-        v?.say(!host&&now-heard>3000&&!s.over?"Waiting for the host's phone…":slow?'📡 Relay connection (a bit laggy)':'⚡ Direct connection')}});
+        v?.say(!host&&now-heard>3000&&!s.over?"Waiting for the host's phone…":slow?'📡 Relay connection (a bit laggy)':'⚡ Fast connection')}});
     quitters();
 
     // direct connections (WebRTC), set up through the realtime channel. the host calls everyone
@@ -326,7 +326,7 @@ function mountArena(G,root,mode,net){
     function peer(i){
       peers.get(i)?.pc.close();
       if(!window.RTCPeerConnection)return null;
-      const pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]}),p={pc,dc:null};peers.set(i,p);
+      const pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},...(window.IbiIce||[])]}),p={pc,dc:null};peers.set(i,p);
       const use=dc=>{p.dc=dc;dc.onmessage=e=>{try{const d=JSON.parse(e.data);if(!host||d.f===i)receive(d)}catch{}}};
       if(host)use(pc.createDataChannel('ar',{ordered:false,maxRetransmits:0}));else pc.ondatachannel=e=>use(e.channel);
       return p}

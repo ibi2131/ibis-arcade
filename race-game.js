@@ -297,7 +297,7 @@ function mount(root,mode,net){
           if(slow&&ready&&!document.hidden&&tick%(n>2?4:2)===0&&(mycar.done===null||tick%20===0))channel.send({type:'broadcast',event:'d',payload:m})}
         if(saveAcc>=1){saveAcc=0;const{x,y,a,vx,vy,idx,lap,done,item}=mycar;try{sessionStorage.setItem(key,JSON.stringify({x,y,a,vx,vy,idx,lap,done,item}))}catch{}}
         const missing=others.filter(i=>now>startAt+4000&&now-heard[i]>4000);
-        game?.say(missing.length?'No signal from '+missing.map(nameOf).join(' and '):slow?'📡 Relay connection (a bit laggy)':'⚡ Direct connection');
+        game?.say(missing.length?'No signal from '+missing.map(nameOf).join(' and '):slow?'📡 Relay connection (a bit laggy)':'⚡ Fast connection');
         results()}});
 
     // direct connections (WebRTC), set up through the realtime channel
@@ -307,7 +307,7 @@ function mount(root,mode,net){
     function peer(i){
       peers.get(i)?.pc.close();
       if(!window.RTCPeerConnection)return null;
-      const pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]}),p={pc,dc:null};peers.set(i,p);
+      const pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},...(window.IbiIce||[])]}),p={pc,dc:null};peers.set(i,p);
       const use=dc=>{p.dc=dc;dc.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.f===i)receive(d)}catch{}}};
       if(me<i)use(pc.createDataChannel('rc',{ordered:false,maxRetransmits:0}));else pc.ondatachannel=e=>use(e.channel);
       return p}

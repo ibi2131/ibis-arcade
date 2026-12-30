@@ -183,14 +183,14 @@ dialog[open]{display:grid;gap:10px;align-content:start;animation:morph .45s var(
 <script src="duel.js?v=1"></script>
 <script src="checkers-game.js?v=1"></script>
 <script src="battleship-game.js?v=2"></script>
-<script src="air-game.js?v=1"></script>
+<script src="air-game.js?v=2"></script>
 <script src="race-tracks.js?v=1"></script>
-<script src="race-game.js?v=1"></script>
+<script src="race-game.js?v=2"></script>
 <script src="geo-places.js?v=2"></script>
 <script src="geo-map.js?v=1"></script>
 <script src="geo-game.js?v=2"></script>
 <script src="arena-rules.js?v=1"></script>
-<script src="arena-game.js?v=4"></script>
+<script src="arena-game.js?v=5"></script>
 <script src="battle-rules.js?v=1"></script>
 <script src="battle-game.js?v=1"></script>
 <script src="party-game.js?v=1"></script>
@@ -581,12 +581,14 @@ async function start(user){
   if(!people[user.id]){me=null;throw {kind:'noprofile'}}
   if(me.status!=='active'){me=null;throw {kind:'suspended'}}
   $('start').hidden=true;$('app').hidden=false;beat();route();
+  // the relay login for real-time games, only handed to people who are logged in
+  sb.rpc('rtc_ice').then(({data})=>{window.IbiIce=Array.isArray(data)?data:null},()=>{});
   timers.forEach(clearInterval);timers=[setInterval(beat,45000),setInterval(refresh,8000)];
   channel=sb.channel('social').on('postgres_changes',{event:'*',schema:'public',table:'messages'},()=>setTimeout(refresh,100))
     .on('postgres_changes',{event:'*',schema:'public',table:'group_members'},()=>setTimeout(refresh,100))
     .on('postgres_changes',{event:'*',schema:'public',table:'friendships'},()=>setTimeout(refresh,100)).subscribe()}
 function stop(){if(leaveGame){leaveGame();leaveGame=null}$('modal').close();me=null;nonce++;timers.forEach(clearInterval);if(channel){sb.removeChannel(channel);channel=null}
-  people={};friends=[];unread={};groups=[];members=[];gunread={};owned=new Set();$('view').replaceChildren();$('app').hidden=true;$('start').hidden=false;$('form').hidden=true;$('open').hidden=false;$('pass').value='';history.replaceState(null,'',location.pathname)}
+  people={};friends=[];unread={};groups=[];members=[];gunread={};owned=new Set();$('view').replaceChildren();window.IbiIce=null;$('app').hidden=true;$('start').hidden=false;$('form').hidden=true;$('open').hidden=false;$('pass').value='';history.replaceState(null,'',location.pathname)}
 
 let n=0;["Ibi's","Arcade"].forEach(word=>{const w=h('span.w',{ariaHidden:'true'});for(const ch of word){const s=h('span.l',null,ch);s.style.setProperty('--i',n++);w.append(s)}$('title').append(w)});
 function showForm(msg){$('form').hidden=false;$('open').hidden=true;$('err').textContent=msg||''}
