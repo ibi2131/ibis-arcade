@@ -45,6 +45,10 @@ nav a.on{color:#fff;background:var(--a)}
 .badge{background:var(--bad);color:#1a0a0e;border-radius:99px;font:700 11px/18px var(--body);min-width:18px;padding:0 5px;text-align:center}
 nav .badge{position:absolute;top:0;right:8px}
 #view{min-height:0;min-width:0;display:flex}
+/* while a game is open the menu gets out of the way */
+#app.play{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+#app.play nav{display:none}
+#app.play #view{padding-bottom:env(safe-area-inset-bottom,0px)}
 .page{flex:1;overflow:auto;padding:20px 16px;min-width:0}
 .wrap{max-width:720px;margin:0 auto}
 .page h2{font-size:1.7rem;margin-bottom:4px}
@@ -565,11 +569,23 @@ function meView(){
 // ---------- routing and session ----------
 function route(){if(!me||$('app').hidden)return;$('app').dataset.board=me.board||'';nonce++;$('modal').close();const[tab,arg,sub,extra]=location.hash.slice(1).split('/');
   if(leaveGame){leaveGame();leaveGame=null}
+  $('app').classList.toggle('play',tab==='game'&&!!sub);
+  if(offline&&tab!=='game'&&tab!=='games'){history.replaceState(null,'','#games');return route()}
   const nav={games:'games',game:'games',ranks:'ranks',me:'me'}[tab]||'home';
   for(const a of $('nav').children)a.classList.toggle('on',a.id==='nav-'+nav);
   if(tab==='games')gamesView();else if(tab==='game')gameView(arg,sub,extra);else if(tab==='ranks')ranksView();else if(tab==='me')meView();else chatsView(tab==='chat'||tab==='group'?arg:null,tab==='group');badges()}
 addEventListener('hashchange',route);
 let busy=false;
+// no internet: whoever was last logged in can still play bots and same phone games
+let offline=false;
+const remember=()=>{try{localStorage.setItem('ibi-me',JSON.stringify({me,owned:[...owned]}))}catch{}};
+const forget=()=>{try{localStorage.removeItem('ibi-me')}catch{}};
+function startOffline(){
+  let saved=null;try{saved=JSON.parse(localStorage.getItem('ibi-me'))}catch{}
+  if(!saved?.me?.id)return false;
+  offline=true;me=saved.me;people={[me.id]:me};owned=new Set(saved.owned);
+  $('start').hidden=true;$('app').hidden=false;history.replaceState(null,'','#games');route();
+  addEventListener('online',()=>location.reload(),{once:true});return true}
 async function refresh(){if(!me||busy||$('app').hidden)return;busy=true;
   try{await loadData();if(me.status!=='active'){await sb.auth.signOut({scope:'local'});return}badges();fillSide();await fillChat()}catch{}finally{busy=false}}
 const beat=()=>{if(me&&!document.hidden)sb.rpc('touch_last_seen').then(()=>{})};
@@ -580,14 +596,14 @@ async function start(user){
   try{await loadData()}catch(e){me=null;throw e}
   if(!people[user.id]){me=null;throw {kind:'noprofile'}}
   if(me.status!=='active'){me=null;throw {kind:'suspended'}}
-  $('start').hidden=true;$('app').hidden=false;beat();route();
+  $('start').hidden=true;$('app').hidden=false;remember();beat();route();
   // the relay login for real-time games, only handed to people who are logged in
   sb.rpc('rtc_ice').then(({data})=>{window.IbiIce=Array.isArray(data)?data:null},()=>{});
   timers.forEach(clearInterval);timers=[setInterval(beat,45000),setInterval(refresh,8000)];
   channel=sb.channel('social').on('postgres_changes',{event:'*',schema:'public',table:'messages'},()=>setTimeout(refresh,100))
     .on('postgres_changes',{event:'*',schema:'public',table:'group_members'},()=>setTimeout(refresh,100))
     .on('postgres_changes',{event:'*',schema:'public',table:'friendships'},()=>setTimeout(refresh,100)).subscribe()}
-function stop(){if(leaveGame){leaveGame();leaveGame=null}$('modal').close();me=null;nonce++;timers.forEach(clearInterval);if(channel){sb.removeChannel(channel);channel=null}
+function stop(){forget();if(leaveGame){leaveGame();leaveGame=null}$('modal').close();me=null;nonce++;timers.forEach(clearInterval);if(channel){sb.removeChannel(channel);channel=null}
   people={};friends=[];unread={};groups=[];members=[];gunread={};owned=new Set();$('view').replaceChildren();window.IbiIce=null;$('app').hidden=true;$('start').hidden=false;$('form').hidden=true;$('open').hidden=false;$('pass').value='';history.replaceState(null,'',location.pathname)}
 
 let n=0;["Ibi's","Arcade"].forEach(word=>{const w=h('span.w',{ariaHidden:'true'});for(const ch of word){const s=h('span.l',null,ch);s.style.setProperty('--i',n++);w.append(s)}$('title').append(w)});
@@ -615,12 +631,16 @@ $('form').onsubmit=async e=>{e.preventDefault();const u=$('user').value.trim().t
     await start(data.user)}
   catch(x){fail(explain(x))}finally{$('go').disabled=false}};
 
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 (async()=>{
+  if(!navigator.onLine&&startOffline())return;
   if(!window.supabase)return fail("Couldn't load. Check your internet and refresh.");
   sb=window.supabase.createClient(URL_,KEY);
   sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT')setTimeout(stop,0)});
   const{data}=await sb.auth.getSession();
-  if(data.session){try{await start(data.session.user)}catch(x){fail(explain(x))}}
+  if(data.session){try{await start(data.session.user)}catch(x){
+    // saved login but the server can't be reached: carry on offline
+    if(!x.kind&&/fetch|network/i.test(x.message||'')&&startOffline())return;fail(explain(x))}}
 })();
 </script>
 </body>
